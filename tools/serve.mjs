@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
 
-const types = { '.html': 'text/html', '.js': 'text/javascript' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png' };
 const port = process.env.PORT ?? 8080;
 createServer(async (req, res) => {
   const name = basename(new URL(req.url, 'http://localhost').pathname) || 'index.html';

@@ -34,7 +34,7 @@ build/crt0.o: src/crt0.s build/scenes.h
 $(ROM): nes.cfg $(OBJECTS)
 	ld65 -C nes.cfg -o $@ -Ln build/labels.txt -m build/map.txt $(OBJECTS) nes.lib
 
-dist/index.html: $(ROM) web/index.html web/player.js tools/build-web.mjs node_modules
+dist/index.html: $(ROM) web/index.html web/player.js tools/build-web.mjs tools/icon.mjs node_modules
 	node tools/build-web.mjs
 
 node_modules: package.json
