@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { cArray, fail, lines, tile } from './art.mjs';
 
 const WIDTH = 26, ROWS = 4;
-const END = 0, BLACK = 1, RADIO = 2, SPEAKER = 3, LINE = 10, PAGE = 12;
+const END = 0, BLACK = 1, RADIO = 2, SPEAKER = 3, FACE = 4, LINE = 10, PAGE = 12;
 const KB = 1024;
 const chr = new Uint8Array(128 * KB);
 chr.set(readFileSync('build/tiles.chr'), 0);   // banks 0-7: the game
@@ -38,7 +38,8 @@ function portrait(name) {
   let part;
   for (const line of lines(path)) {
     if (!line || line.startsWith(';')) continue;
-    if (line.startsWith('colors ')) p.colors = line.split(/\s+/).slice(1).map((c) => parseInt(c, 16));
+    const palette = line.match(/^(colors|lower)((?:\s+[0-9A-Fa-f]{2}){3})$/);
+    if (palette) p[palette[1]] = palette[2].trim().split(/\s+/).map((c) => parseInt(c, 16));
     else if (line === 'closed' || line === 'open') part = p[line];
     else if (part && /^[.123]{64}$/.test(line)) part.push(line);
     else fail(`${path}: can't read "${line}"`);
@@ -61,8 +62,12 @@ function radio(left, right) {
   const [l, r] = [portrait(left), portrait(right)];
   [[l.closed, r.closed], [l.open, r.closed], [l.closed, r.open]].flat()
     .forEach((face, i) => chr.set(faceTiles(face), (nextBank + i) * KB));
-  radios.push({ key, bank: nextBank, colors: [0x0F, ...l.colors, 0x0F, ...r.colors] });
-  if (radios.length > 32) fail('more than 32 different radio pairs');
+  if (l.lower && r.lower) fail(`${left} and ${right} both have "lower" colors; only one can`);
+  radios.push({
+    key, bank: nextBank, lower: l.lower ? 1 : r.lower ? 2 : 0,
+    colors: [0x0F, ...l.colors, 0x0F, ...r.colors, 0x0F, ...(l.lower ?? r.lower ?? [0x0F, 0x0F, 0x0F])],
+  });
+  if (radios.length > 21) fail('more than 21 different radio pairs');
   nextBank += 6;
   return radios.length - 1;
 }
@@ -108,9 +113,9 @@ function compile(file) {
       flush(where);
       const [cmd, ...args] = line.replace(/^\[|\]$/g, '').split(/\s+/);
       if (cmd === 'black' && !args.length) { mode = 'black'; out.push(BLACK); }
-      else if (cmd === 'radio' && args.length === 2) {
+      else if ((cmd === 'radio' || cmd === 'face') && args.length === 2) {
         mode = 'radio'; people = args; talking = -1;
-        out.push(RADIO, radio(...args));
+        out.push(cmd === 'radio' ? RADIO : FACE, radio(...args));
       } else fail(`${where}: can't read ${line}`);
     } else if (mode === 'black') {
       if (line.length > WIDTH) fail(`${where}: longer than ${WIDTH} letters`);
@@ -122,7 +127,7 @@ function compile(file) {
       if (who !== talking) out.push(SPEAKER, who, name.length, ...text(name.toUpperCase(), where));
       talking = who;
       pages(wrap(words, where), where);
-    } else fail(`${where}: start with [black] or [radio left right]`);
+    } else fail(`${where}: start with [black], [radio left right], or [face left right]`);
   });
   flush(`scenes/${file}`);
   out.push(END);
@@ -143,9 +148,11 @@ writeFileSync('build/scenes.h', `${note}${ids.join('\n')}
 #define SCENE_BLACK ${BLACK}
 #define SCENE_RADIO ${RADIO}
 #define SCENE_SPEAKER ${SPEAKER}
+#define SCENE_FACE ${FACE}
 #define SCENE_LINE ${LINE}
 #define SCENE_PAGE ${PAGE}
 ${cArray('radio_banks', radios.length ? radios.map((r) => r.bank) : [0])}${
+  cArray('radio_lower', radios.length ? radios.map((r) => r.lower) : [0])}${
   cArray('radio_colors', radios.length ? radios.flatMap((r) => r.colors) : [0])}
 #pragma rodata-name (push, "SCENES")
 ${scripts.map((s, i) => cArray(`scene_${names[i]}`, s)).join('')}#pragma rodata-name (pop)

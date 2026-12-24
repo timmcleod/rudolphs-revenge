@@ -1,0 +1,205 @@
+#include "game.h"
+
+/* Rudolph's hitbox is 12x16. His antlers stick out above it. */
+#define BOX_LEFT   2
+#define BOX_RIGHT  13
+
+u16 pos_x, px;
+int pos_y, py;
+int vel_x, vel_y;
+u8 grounded, facing, boxed, health, glow, hurt;
+static u8 coyote, buffer, anim;
+
+void reset_player(void) {
+    static const u8 *info;
+    static u16 col;
+
+    info = area_info + (area << 3);
+    if (at_boss) {
+        col = level_cols - 15;
+        py = info[4];
+    } else {
+        col = info[1];
+        py = info[2];
+    }
+    px = col << 4;
+    py <<= 4;
+    pos_x = px << 4;
+    pos_y = py << 4;
+    vel_x = vel_y = 0;
+    grounded = coyote = buffer = facing = anim = boxed = hurt = 0;
+    health = MAX_HEALTH;
+    glow = GLOW_MAX;
+}
+
+static void move_x(void) {
+    static u16 edge, limit;
+
+    if (pad & PAD_RIGHT) {
+        facing = 0;
+        vel_x += vel_x < 0 ? SKID : ACCEL;
+        if (vel_x > MAX_SPEED) vel_x = MAX_SPEED;
+    } else if (pad & PAD_LEFT) {
+        facing = FLIP_X;
+        vel_x -= vel_x > 0 ? SKID : ACCEL;
+        if (vel_x < -MAX_SPEED) vel_x = -MAX_SPEED;
+    } else if (vel_x > 0) {
+        vel_x -= FRICTION;
+        if (vel_x < 0) vel_x = 0;
+    } else if (vel_x < 0) {
+        vel_x += FRICTION;
+        if (vel_x > 0) vel_x = 0;
+    }
+    if (!vel_x) return;
+
+    if (vel_x < 0 && pos_x < (u16)(-vel_x)) {
+        pos_x = 0;
+        vel_x = 0;
+    } else {
+        pos_x += vel_x;
+    }
+    limit = level_cols - 1;
+    limit <<= 8;
+    if (pos_x > limit) {
+        pos_x = limit;
+        vel_x = 0;
+    }
+    px = pos_x >> 4;
+
+    /* No running away from a boss. */
+    limit = cam_max + 8;
+    if (boss_state == FIGHTING && px < limit) {
+        px = limit;
+        pos_x = px << 4;
+        vel_x = 0;
+        return;
+    }
+
+    if (vel_x > 0) {
+        edge = px + BOX_RIGHT;
+        if (SOLID(edge, py) || SOLID(edge, py + 15)) {
+            px = (edge & 0xFFF0) - BOX_RIGHT - 1;
+            pos_x = px << 4;
+            vel_x = 0;
+        }
+    } else if (vel_x < 0) {
+        edge = px + BOX_LEFT;
+        if (SOLID(edge, py) || SOLID(edge, py + 15)) {
+            px = (edge | 15) + 1 - BOX_LEFT;
+            pos_x = px << 4;
+            vel_x = 0;
+        }
+    }
+}
+
+static void move_y(void) {
+    if (grounded) coyote = COYOTE_FRAMES;
+    else if (coyote) --coyote;
+
+    if (pad_new & PAD_A) buffer = BUFFER_FRAMES;
+    else if (buffer) --buffer;
+
+    if (buffer && coyote) {
+        vel_y = -JUMP_SPEED;
+        buffer = coyote = 0;
+        jump_sound();
+    } else if (vel_y < 0) {
+        vel_y += (pad & PAD_A) ? GRAVITY_RISE : GRAVITY_CUT;
+    } else {
+        vel_y += GRAVITY_FALL;
+        if (vel_y > MAX_FALL) vel_y = MAX_FALL;
+    }
+
+    pos_y += vel_y;
+    py = pos_y >> 4;
+    grounded = 0;
+
+    if (vel_y < 0) {
+        if (SOLID(px + BOX_LEFT, py) || SOLID(px + BOX_RIGHT, py)) {
+            py = (py | 15) + 1;
+            pos_y = py << 4;
+            vel_y = 0;
+        }
+    } else if (SOLID(px + BOX_LEFT, py + 16) || SOLID(px + BOX_RIGHT, py + 16)) {
+        py &= 0xFFF0;
+        pos_y = py << 4;
+        vel_y = 0;
+        grounded = 1;
+    }
+}
+
+void update_player(void) {
+    if (hurt) --hurt;
+    if ((frame & 1) && glow < GLOW_MAX) ++glow;
+
+    /* Inside the gift box, Rudolph can only sit still. */
+    boxed = 0;
+    if (grounded && (pad & PAD_DOWN)) {
+        boxed = 1;
+        pad &= PAD_DOWN | PAD_START;
+        pad_new = 0;
+    }
+    move_x();
+    move_y();
+    if (pad_new & PAD_B) fire_beam();
+}
+
+void fall_dead(void) {
+    if (py >= 240) return;
+    vel_y += GRAVITY_RISE;
+    pos_y += vel_y;
+    py = pos_y >> 4;
+}
+
+void hurt_player(u16 from_x) {
+    if (hurt || state != PLAYING) return;
+    hurt_sound();
+    --health;
+    vel_y = -HURT_HOP;
+    grounded = coyote = boxed = 0;
+    if (!health) {
+        state = DEAD;
+        timer = 60;
+        ++deaths;
+        return;
+    }
+    hurt = HURT_FRAMES;
+    vel_x = px < from_x ? -HURT_SPEED : HURT_SPEED;
+}
+
+void bounce_player(void) {
+    vel_y = -STOMP_BOUNCE;
+}
+
+void draw_player(void) {
+    static u8 y;
+
+    if (py < 1 || py > 223 || (hurt & 4)) return;
+    y = (u8)py - 1;          /* the hardware draws sprites one line low */
+    spr_x = px - cam;
+    if (boxed) {
+        spr_y = y;
+        spr_tile = SPR_BOX;
+        spr_attr = PAL_WHITE;
+        draw16();
+        return;
+    }
+    if (y >= 8) {
+        spr_y = y - 8;
+        spr_tile = SPR_HEAD;
+        spr_attr = facing;   /* palette 0 */
+        draw16();
+    }
+    if (!grounded) {
+        spr_tile = SPR_BODY4;
+    } else if (vel_x) {
+        ++anim;
+        spr_tile = (anim & 8) ? SPR_BODY2 : SPR_BODY3;
+    } else {
+        anim = 0;
+        spr_tile = SPR_BODY1;
+    }
+    spr_y = y + 8;
+    spr_attr = facing | PAL_SUIT;
+    draw16x8();
+}

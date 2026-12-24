@@ -1,9 +1,10 @@
-// Turns assets/tiles.txt and levels/level1.txt into build/tiles.chr and
-// build/assets.h.
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { cArray as array, fail, lines as allLines, tile } from './art.mjs';
+// Turns assets/tiles.txt and levels/*.txt into build/tiles.chr, assets.h
+// (names and sizes), assets_data.h (the data), and area_scenes.h.
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { cArray, fail, lines as allLines, tile } from './art.mjs';
 
-const ROWS = 15;
+const ROWS = 15, MAX_GUARDS = 8, MAX_LIGHTS = 3, NO_SCENE = 255;
+const BOSSES = ['silverbell', 'bauble'];
 const lines = (path) => allLines(path).filter((l) => !l.startsWith(';'));
 
 // --- Graphics ---
@@ -12,11 +13,10 @@ for (const line of lines('assets/tiles.txt')) {
   if (!line) continue;
   if (/^[.123]+$/.test(line)) art.at(-1).pixels.push(line);
   else {
-    const [kind, name, palette, solid] = line.split(' ');
-    art.push({ kind, name, palette: +palette, solid: +solid, pixels: [] });
+    const [kind, name, a, b] = line.split(' ');
+    art.push({ kind, name, a, b, pixels: [] });
   }
 }
-
 const chr = new Uint8Array(8192);
 const next = { bg: 0, sprite: 256 };
 const add = (bank, data) => {
@@ -24,84 +24,111 @@ const add = (bank, data) => {
   chr.set(data, next[bank] * 16);
   return next[bank]++ & 255;
 };
-
+const sizes = { bg: [16, 16], sprite: [16, 16], half: [16, 8], icon: [8, 8] };
 const defines = [], metaTiles = [], metaPalette = [], metaSolid = [], metaIndex = {};
 for (const a of art) {
-  if (a.kind === 'glyph') {
-    if (a.pixels.length !== a.name.length * 8 || a.pixels.some((p) => p.length !== 8))
-      fail(`glyph ${a.name}: expected ${a.name.length} letters of 8x8`);
-    const ids = [...a.name].map((_, i) => add('sprite', tile(a.pixels, 0, i * 8)));
-    defines.push(`#define SPR_TEXT ${ids[0]}`);
-    continue;
-  }
-  if (a.kind === 'icon') {
-    if (a.pixels.length !== 8 || a.pixels.some((p) => p.length !== 8)) fail(`icon ${a.name}: expected 8x8 pixels`);
-    defines.push(`#define SPR_${a.name} ${add('sprite', tile(a.pixels, 0, 0))}`);
-    continue;
-  }
-  if (!a.pixels.length) a.pixels = Array(16).fill('.'.repeat(16));
-  if (a.pixels.length !== 16 || a.pixels.some((p) => p.length !== 16))
-    fail(`${a.kind} ${a.name}: expected 16x16 pixels`);
-  const ids = [[0, 0], [8, 0], [0, 8], [8, 8]]
-    .map(([x, y]) => add(a.kind === 'bg' ? 'bg' : 'sprite', tile(a.pixels, x, y)));
+  const [w, h] = a.kind === 'glyph' ? [8, a.a.length * 8] : sizes[a.kind] ?? fail(`tiles.txt: unknown kind "${a.kind}"`);
+  if (!a.pixels.length) a.pixels = Array(h).fill('.'.repeat(w));
+  if (a.pixels.length !== h || a.pixels.some((p) => p.length !== w)) fail(`${a.kind} ${a.name}: expected ${w}x${h} pixels`);
+  const ids = [];
+  for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) ids.push(add(a.kind === 'bg' ? 'bg' : 'sprite', tile(a.pixels, x, y)));
   if (a.kind === 'bg') {
     metaIndex[a.name] = metaPalette.length;
     metaTiles.push(...ids);
-    metaPalette.push(a.palette);
-    metaSolid.push(a.solid);
+    metaPalette.push(+a.a);
+    metaSolid.push(+a.b);
   } else defines.push(`#define SPR_${a.name} ${ids[0]}`);
 }
+if (metaPalette.length > 64) fail('more than 64 level tiles');
+if (metaIndex.cagebottom !== metaPalette.length - 1 || metaIndex.cagetop !== metaPalette.length - 2) fail('the cage must be the last two level tiles');
 
-// --- Level ---
-const chunks = [[]];
-for (const line of lines('levels/level1.txt')) {
-  if (line) chunks.at(-1).push(line);
-  else if (chunks.at(-1).length) chunks.push([]);
-}
-const grid = Array(ROWS).fill('');
-chunks.filter((c) => c.length).forEach((c, n) => {
-  const w = c[0].length;
-  if (c.length > ROWS || c.some((r) => r.length !== w))
-    fail(`level chunk ${n + 1}: rows must be equally wide, at most ${ROWS} of them`);
-  const pad = ROWS - c.length;
-  for (let r = 0; r < ROWS; r++) grid[r] += r < pad ? '.'.repeat(w) : c[r - pad];
-});
-// Attributes cover pairs of columns, and column numbers must fit the camera math.
-const cols = grid[0].length;
-if (cols % 2 || cols < 32 || cols > 128) fail(`level is ${cols} wide; need an even 32-128`);
-
-const legend = { '.': 'sky', '#': 'snow', '=': 'brick', '*': 'star', T: 'tree', F: 'flag', '|': 'pole', S: 'sky', E: 'sky' };
-const level = [], enemies = [];
-let start;
-for (let c = 0; c < cols; c++) {
-  for (let r = 0; r < ROWS; r++) {
-    const ch = grid[r][c];
-    let name = legend[ch] ?? fail(`unknown level character "${ch}"`);
-    if (ch === 'S') start = [c, r];
-    if (ch === 'E') {
-      if (!'#='.includes(grid[r + 1]?.[c] ?? '.')) fail(`soldier (E) at column ${c + 1} has no floor under it`);
-      enemies.push([c, r]);
-    }
-    if (ch === '#' && r && grid[r - 1][c] === '#') name = 'dirt';
-    level.push(metaIndex[name]);
+// --- Levels ---
+const legend = {
+  '.': 'sky', '#': 'snow', '=': 'deck', K: 'crate', H: 'hazard', W: 'window', '*': 'star', T: 'tree', f: 'fence',
+  l: 'lamp', d: 'dish', X: 'brace', '~': 'water', C: 'cagetop', c: 'cagebottom', S: 'sky', E: 'sky', L: 'sky', B: 'sky',
+};
+function readArea(file) {
+  const bad = (msg) => fail(`levels/${file}: ${msg}`);
+  const scenes = {}, chunks = [[]];
+  for (const line of lines(`levels/${file}`)) {
+    if (line.startsWith('@')) {
+      const [cmd, ...args] = line.slice(1).split(/\s+/);
+      if (!['intro', 'boss', 'outro'].includes(cmd)) bad(`can't read "${line}"`);
+      scenes[cmd] = args;
+    } else if (line) chunks.at(-1).push(line);
+    else if (chunks.at(-1).length) chunks.push([]);
   }
-  level.push(0); // pad each column to 16 bytes so lookups are shifts
+  const grid = Array(ROWS).fill('');
+  chunks.filter((c) => c.length).forEach((c, n) => {
+    const w = c[0].length;
+    if (c.length > ROWS || c.some((r) => r.length !== w)) bad(`chunk ${n + 1}: rows must be equally wide, at most ${ROWS} of them`);
+    for (let r = 0; r < ROWS; r++) grid[r] += r < ROWS - c.length ? '.'.repeat(w) : c[r - ROWS + c.length];
+  });
+  // Columns come in pairs for coloring, and must fit in a byte with room to scroll.
+  const cols = grid[0].length;
+  if (cols % 2 || cols < 48 || cols > 230) bad(`${cols} columns wide; need an even 48-230`);
+  const solid = (c, r) => metaSolid[metaIndex[legend[grid[r]?.[c]] ?? bad(`unknown character "${grid[r]?.[c]}"`)]];
+  const found = { S: [], E: [], L: [], B: [], C: [] }, data = [];
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      const ch = grid[r][c];
+      let name = legend[ch] ?? bad(`unknown character "${ch}"`);
+      found[ch]?.push([c, r]);
+      if ('ELB'.includes(ch) && !solid(c, r + 1)) bad(`"${ch}" at column ${c + 1} has no floor under it`);
+      if (ch === '#' && r && grid[r - 1][c] === '#') name = 'dirt';
+      data.push(metaIndex[name]);
+    }
+    data.push(0); // pad each column to 16 bytes so lookups are shifts
+  }
+  for (const [ch, what] of [['S', 'start'], ['B', 'boss'], ['C', 'cage']]) if (found[ch].length !== 1) bad(`needs exactly one ${what} (${ch})`);
+  if (found.S[0][0] > 7) bad('the start (S) must be in the first 8 columns');
+  if (found.E.length > MAX_GUARDS || found.L.length > MAX_LIGHTS) bad(`at most ${MAX_GUARDS} guards (E) and ${MAX_LIGHTS} searchlights (L)`);
+  for (const [c, r] of found.L) for (let i = -3; i <= 4; i++) if (solid(c + i, r) || !solid(c + i, r + 1)) bad(`the searchlight at column ${c + 1} needs flat floor from 3 tiles left to 4 right`);
+  const [bc, br] = found.B[0];
+  if (bc < cols - 15 || bc > cols - 4) bad('the boss (B) must be inside the last 16 columns, away from the cage');
+  for (let c = cols - 16; c < cols - 1; c++) if (solid(c, br) || solid(c, br - 1) || !solid(c, br + 1)) bad('the last 16 columns need a flat, open floor');
+  for (const [c] of [...found.E, ...found.L]) if (c >= cols - 17) bad('no guards or searchlights in the boss arena');
+  const boss = BOSSES.indexOf(scenes.boss?.[0]);
+  if (boss < 0 || !scenes.boss[1] || !scenes.outro?.[0]) bad(`needs "@boss NAME scene" (${BOSSES.join(' or ')}) and "@outro scene"`);
+  return { cols, start: found.S[0], guards: found.E, lights: found.L, boss, bossAt: [bc, br], scenes, data };
 }
-if (!start) fail('level has no start (S)');
-if (!enemies.length || enemies.length > 11) fail(`level has ${enemies.length} soldiers (E); need 1-11`);
-if (start[0] > 7) fail('start (S) must be within the first 8 columns');
+const files = readdirSync('levels').filter((f) => f.endsWith('.txt')).sort();
+const areas = files.map(readArea);
+const size = areas.reduce((n, a) => n + a.data.length, 0);
+if (size > 8192) fail(`levels take ${size} bytes; one bank holds 8192`);
 
+const padded = (list, max, pick) => [...list.map((p) => p[pick]), ...Array(max - list.length).fill(0)];
+const arrays = {
+  meta_tiles: metaTiles, meta_palette: metaPalette, meta_solid: metaSolid,
+  // Eight bytes per area, in the order the C code reads them.
+  area_info: areas.flatMap((a) => [a.cols, ...a.start, ...a.bossAt, a.guards.length, a.lights.length, a.boss]),
+  guard_cols: areas.flatMap((a) => padded(a.guards, MAX_GUARDS, 0)),
+  guard_rows: areas.flatMap((a) => padded(a.guards, MAX_GUARDS, 1)),
+  light_cols: areas.flatMap((a) => padded(a.lights, MAX_LIGHTS, 0)),
+  light_rows: areas.flatMap((a) => padded(a.lights, MAX_LIGHTS, 1)),
+};
+const note = '/* Generated by tools/build-assets.mjs. Do not edit. */\n';
 mkdirSync('build', { recursive: true });
 writeFileSync('build/tiles.chr', chr);
-writeFileSync('build/assets.h', `/* Generated by tools/build-assets.mjs. Do not edit. */
+writeFileSync('build/assets.h', `${note}#ifndef ASSETS_H
+#define ASSETS_H
 ${defines.join('\n')}
-#define META_GOAL ${metaIndex.flag}
-#define LEVEL_COLS ${cols}
-#define ENEMY_COUNT ${enemies.length}
-#define START_COL ${start[0]}
-#define START_ROW ${start[1]}
-${array('meta_tiles', metaTiles)}${array('meta_palette', metaPalette)}${array('meta_solid', metaSolid)}#pragma rodata-name (push, "LEVELS")
-${array('level', level)}#pragma rodata-name (pop)
-${
-  array('enemy_cols', enemies.map((e) => e[0]))}${array('enemy_rows', enemies.map((e) => e[1]))}`);
-console.log(`Level: ${cols} columns. Tiles: ${next.bg}/256 background, ${next.sprite - 256}/256 sprite.`);
+#define META_GOAL ${metaIndex.cagetop}
+#define AREA_COUNT ${areas.length}
+#define MAX_GUARDS ${MAX_GUARDS}
+#define MAX_LIGHTS ${MAX_LIGHTS}
+extern const unsigned char * const area_levels[${areas.length}];
+${Object.entries(arrays).map(([n, d]) => `extern const unsigned char ${n}[${d.length}];`).join('\n')}
+#endif
+`);
+writeFileSync('build/assets_data.h', `${note}${Object.entries(arrays).map(([n, d]) => cArray(n, d)).join('')}
+#pragma rodata-name (push, "LEVELS")
+${areas.map((a, i) => cArray(`level_${i}`, a.data)).join('')}#pragma rodata-name (pop)
+const unsigned char * const area_levels[${areas.length}] = { ${areas.map((_, i) => `level_${i}`).join(', ')} };
+`);
+const scene = (name) => name ? `SCENE_ID_${name.toUpperCase()}` : NO_SCENE;
+writeFileSync('build/area_scenes.h', `${note}#define NO_SCENE ${NO_SCENE}
+${[['intro', 0], ['boss', 1], ['outro', 0]].map(([k, n]) =>
+    `static const unsigned char area_${k}_scene[] = { ${areas.map((a) => scene(a.scenes[k]?.[n])).join(', ')} };`).join('\n')}
+`);
+console.log(`Areas: ${areas.map((a) => `${a.cols} columns, ${a.guards.length} guards`).join('; ')}. Tiles: ${next.bg}/256 background, ${next.sprite - 256}/256 sprite.`);

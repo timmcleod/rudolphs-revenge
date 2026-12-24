@@ -1,0 +1,9 @@
+; Before the second mini-boss.
+[face bauble rudolph]
+BAUBLE: Careful where you step! I decorated.
+RUDOLPH: You're wearing a bomb suit to a rescue.
+BAUBLE: Bauble, Naughty List, demolitions! Every ornament is unique. Every one goes off just once. Isn't that beautiful?
+RUDOLPH: Open the cage.
+BAUBLE: Can't. The boss needs all eight. It's for the new fleet, see. No feed, no sleep, no feelings!
+RUDOLPH: What fleet?
+BAUBLE: Whoops! Forget I said that. Actually, I can help you forget!

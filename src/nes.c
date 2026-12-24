@@ -61,3 +61,8 @@ void set_sprite_banks(u8 first) {
         ++first;
     }
 }
+
+void set_program_bank(u8 bank) {
+    BANK_SELECT = 7;
+    BANK_DATA = bank;
+}

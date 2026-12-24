@@ -1,0 +1,17 @@
+; After Silverbell, Dasher is free.
+[black]
+DASHER
+RESCUED
+
+[face dasher rudolph]
+DASHER: Rudolph? You came. After everything we did to you.
+RUDOLPH: Can you walk?
+DASHER: They took measurements. My legs, my stride, my heartbeat. What kind of kidnapper does that?
+RUDOLPH: The kind I'm going to have a talk with. Get to the safe house. Kringle is waiting.
+DASHER: Kringle? Who's Kringle?
+
+[radio kringle rudolph]
+KRINGLE: Good work. My people have Dasher now. He's in excellent condition.
+RUDOLPH: He said they measured him.
+KRINGLE: He's confused. Focus. Dancer is on the rig, and so is Bauble. He builds bombs, and he loves his work.
+RUDOLPH: Moving.

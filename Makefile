@@ -4,16 +4,17 @@ ROM = build/rudolph.nes
 all: $(ROM) dist/index.html
 
 SCENE_FILES = $(wildcard scenes/*.txt assets/portraits/*.txt) assets/font.txt
-OBJECTS = build/crt0.o build/nes.o build/scene.o build/main.o
+OBJECTS = $(patsubst %,build/%.o,crt0 nes scene main level player shots guards boss sound)
 
-build/assets.h: assets/tiles.txt levels/level1.txt tools/build-assets.mjs tools/art.mjs
+# Also writes assets_data.h, area_scenes.h, and tiles.chr.
+build/assets.h: assets/tiles.txt levels $(wildcard levels/*.txt) tools/build-assets.mjs tools/art.mjs
 	node tools/build-assets.mjs
 
 # Also writes scene_ids.h and chr.bin, and includes the game's tiles.
 build/scenes.h: build/assets.h $(SCENE_FILES) scenes tools/build-scenes.mjs
 	node tools/build-scenes.mjs
 
-build/%.o: src/%.c src/nes.h src/scene.h src/tuning.h build/assets.h build/scenes.h
+build/%.o: src/%.c $(wildcard src/*.h) build/assets.h build/scenes.h
 	cc65 -t nes -Oirs -g -o build/$*.s $<
 	ca65 -g -o $@ build/$*.s
 

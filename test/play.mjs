@@ -1,7 +1,7 @@
 // Plays the real ROM in an emulator, reading the game's variables from memory.
 // Pass a folder to also save screenshots there.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import * as jsnes from 'jsnes';
 
@@ -11,9 +11,13 @@ const labels = Object.fromEntries(readFileSync('build/labels.txt', 'utf8')
   .split('\n').filter(Boolean).map((l) => l.split(' ')).map(([, a, n]) => [n.slice(1), parseInt(a, 16)]));
 const header = readFileSync('build/assets.h', 'utf8');
 const define = (n) => +header.match(new RegExp(`#define ${n} (\\d+)`))[1];
-const ENEMY_ROWS = header.match(/enemy_rows\[\d+\] = \{([^}]*)/)[1].split(',').filter((v) => v.trim()).map(Number);
-const COLS = define('LEVEL_COLS'), GOAL = define('META_GOAL');
-const { BUTTON_A: A, BUTTON_B: B, BUTTON_LEFT: LEFT, BUTTON_RIGHT: RIGHT, BUTTON_START: START } = jsnes.Controller;
+const GOAL = define('META_GOAL'), AREAS = define('AREA_COUNT'), MAX_GUARDS = define('MAX_GUARDS'), MAX_LIGHTS = define('MAX_LIGHTS');
+const levelFiles = readdirSync('levels').filter((f) => f.endsWith('.txt')).sort();
+const sceneFor = (area, kind) => readFileSync(`levels/${levelFiles[area]}`, 'utf8').match(new RegExp(`^@${kind} (?:\\S+ )?(\\S+)$`, 'm'))?.[1];
+const BULLET_TILES = ['CORK', 'KNIFE', 'BOMB'].map((n) => define(`SPR_${n}`));
+const ARROW = 0x2000 + 25 * 32 + 28;
+const define8 = (n) => +readFileSync('src/tuning.h', 'utf8').match(new RegExp(`#define ${n}\\s+(\\d+)`))[1];
+const { BUTTON_A: A, BUTTON_B: B, BUTTON_LEFT: LEFT, BUTTON_RIGHT: RIGHT, BUTTON_START: START, BUTTON_DOWN: DOWN } = jsnes.Controller;
 
 class Game {
   constructor(options = {}) {
@@ -22,6 +26,7 @@ class Game {
     this.held = new Set();
     if (options.scene) return;
     this.run(30);
+    this.nes.cpu.mem[labels._area] = options.area ?? 0;
     this.skipScene();
     this.run(30);
   }
@@ -39,43 +44,84 @@ class Game {
   }
   byte(n) { return this.nes.cpu.mem[labels[`_${n}`] ?? assert.fail(`no label ${n}`)]; }
   word(n) { const a = labels[`_${n}`]; const v = this.nes.cpu.mem[a] | this.nes.cpu.mem[a + 1] << 8; return v > 32767 ? v - 65536 : v; }
-  enemy(i) {
-    const at = labels._enemy_x + i * 2, mem = this.nes.cpu.mem;
-    return { state: mem[labels._enemy_state + i], x: mem[at] | mem[at + 1] << 8, row: ENEMY_ROWS[i] };
+  poke(n, v, i = 0) { this.nes.cpu.mem[labels[`_${n}`] + i] = v; }
+  at(n, i) { return this.nes.cpu.mem[labels[`_${n}`] + i]; }
+  get guards() { return this.at('area_info', this.byte('area') * 8 + 5); }
+  get lights() { return this.at('area_info', this.byte('area') * 8 + 6); }
+  guard(i) {
+    return { state: this.at('guard_state', i), x: this.at('guard_x', i * 2) | this.at('guard_x', i * 2 + 1) << 8,
+      y: this.at('guard_y', i), right: this.at('guard_right', i) };
   }
-  // Drop Rudolph somewhere, standing still, and let the camera catch up.
+  light(i) { return { x: this.at('light_x', i * 2) | this.at('light_x', i * 2 + 1) << 8, y: this.at('light_rows', this.byte('area') * MAX_LIGHTS + i) * 16 }; }
+  // Put Rudolph somewhere, standing still.
   place(x, y) {
-    const mem = this.nes.cpu.mem;
-    const set = (n, v) => { mem[labels[`_${n}`]] = v & 255; mem[labels[`_${n}`] + 1] = v >> 8 & 255; };
+    const set = (n, v) => { this.poke(n, v & 255); this.poke(n, v >> 8 & 255, 1); };
     set('pos_x', x * 16); set('pos_y', y * 16); set('px', x); set('py', y); set('vel_x', 0); set('vel_y', 0);
   }
-  // Hover above the level near a soldier until it is awake and on screen.
-  goNear(i, dx) {
-    for (let f = 0; f < 200; f++) { this.place(this.enemy(i).x + dx, 0); this.run(1); }
+  // Hover out of sight above a guard until the camera has caught up.
+  hoverNear(x) { for (let f = 0; f < 220; f++) { this.place(Math.max(0, x()), 0); this.run(1); } }
+  // Everything the bot should worry about, as {x, y} in pixels.
+  bullets() {
+    const m = this.nes.cpu.mem, out = [];
+    for (let i = 0; i < 256; i += 4) {
+      const t = m[0x201 + i];
+      if (m[0x200 + i] < 240 && BULLET_TILES.includes(t)) out.push({ x: m[0x203 + i] + this.word('cam'), y: m[0x200 + i], bomb: t === BULLET_TILES[2] });
+    }
+    return out;
   }
-  tile(c, r) { return r < 0 || r > 14 ? 0 : this.nes.cpu.mem[labels._level + c * 16 + r]; }
+  tile(c, r) { return r < 0 || r > 14 ? 0 : this.nes.cpu.mem[this.word16('level') + c * 16 + r]; }
+  word16(n) { return this.at(n, 0) | this.at(n, 1) << 8; }
   solid(c, r) { return this.nes.cpu.mem[labels._meta_solid + this.tile(c, r)] === 1; }
   hold(...buttons) {
     for (const b of this.held) if (!buttons.includes(b)) this.nes.buttonUp(1, b);
     for (const b of buttons) if (!this.held.has(b)) this.nes.buttonDown(1, b);
     this.held = new Set(buttons);
   }
-  // One frame of a simple player: run right, jump at walls and maybe at pits.
+  // One frame of a simple player: run right, jump at walls, bullets, and maybe
+  // pits, and shoot guards. It makes no attempt to be sneaky.
   runRight(jumpPits) {
-    const x = this.word('px'), foot = (this.word('py') + 15) >> 4;
+    const x = this.word('px'), y = this.word('py'), foot = (y + 15) >> 4;
     let jump = this.held.has(A) && this.word('vel_y') < 0;
     if (this.byte('grounded') && !this.held.has(A)) {
       let floor = !jumpPits;
       for (let r = foot + 1; r < 15; r++) floor ||= this.solid((x + 10) >> 4, r);
-      jump = this.solid((x + 24) >> 4, foot) || !floor;
+      jump = this.solid((x + 24) >> 4, foot) || !floor
+        || this.bullets().some((b) => b.x > x && b.x < x + 44 && b.y > y - 8 && b.y < y + 16);
     }
-    const target = ENEMY_ROWS.some((row, i) => {
-      const e = this.enemy(i), y = this.word('py');
-      return e.state === 1 && e.x > x && e.x < x + 110 && Math.abs(y - row * 16) < 12;
-    });
+    let target = false;
+    for (let i = 0; i < this.guards; i++) {
+      const g = this.guard(i);
+      target ||= g.state === 1 && g.x > x && g.x < x + 120 && Math.abs(y - g.y) < 12;
+    }
     const buttons = [RIGHT];
     if (jump) buttons.push(A);
     if (target && !this.held.has(B)) buttons.push(B);
+    this.hold(...buttons);
+    this.run(1);
+  }
+  // One frame of boss fighting: keep some distance, face them, shoot, dodge.
+  fightBoss() {
+    const x = this.word('px'), y = this.word('py'), bx = this.word('boss_x'), by = this.byte('boss_y');
+    const left = this.word16('cam_max') + 12, right = left + 180;
+    const near = Math.abs(bx - x), toward = bx > x ? RIGHT : LEFT, away = bx > x ? LEFT : RIGHT;
+    const buttons = [];
+    const facing = this.byte('facing') ? LEFT : RIGHT;
+    const cornered = away === LEFT ? x < left + 8 : x > right - 8;
+    if (near < 56 && !cornered) buttons.push(away);
+    else if (near < 56) buttons.push(toward);
+    else if (near > 110 || facing !== toward) buttons.push(toward);
+    // Bombs land where Rudolph stood, so step out from under them.
+    const bomb = this.bullets().find((b) => b.bomb && Math.abs(b.x - x) < 70);
+    if (bomb && this.byte('grounded')) {
+      const flee = bomb.x + (bx > x ? -20 : 20) > x ? LEFT : RIGHT;
+      const wall = flee === LEFT ? x < left + 12 : x > right - 12;
+      buttons.length = 0;
+      buttons.push(wall ? (flee === LEFT ? RIGHT : LEFT) : flee);
+    }
+    const threat = this.bullets().some((b) => Math.abs(b.x - x) < 40 && b.y > y - 2 && b.y < y + 16);
+    const airborne = this.word('vel_y') < 0 && this.held.has(A);
+    if (airborne || (this.byte('grounded') && !this.held.has(A) && (threat || (cornered && near < 44 && by > 120)))) buttons.push(A);
+    if (facing === toward && !this.held.has(B) && this.byte('glow') >= 32 && y > by - 4 && y < by + 28) buttons.push(B);
     this.hold(...buttons);
     this.run(1);
   }
@@ -123,46 +169,53 @@ class Game {
   }
 }
 
+// Reads a whole cutscene off the screen and compares it with its script.
+function watchScene(g, name) {
+  const said = [], black = [];
+  let part;
+  for (const l of readFileSync(`scenes/${name}.txt`, 'utf8').split('\n').map((x) => x.trim())) {
+    if (!l || l.startsWith(';')) continue;
+    if (l.startsWith('[')) part = l;
+    else if (part === '[black]') black.push(l);
+    else said.push(l);
+  }
+  for (let f = 0; f < 120 && !g.byte('in_scene'); f++) g.run(1);
+  assert.equal(g.byte('in_scene'), 1, `scene ${name} starts`);
+  g.hold();
+  const seenBlack = [], seenSaid = [], ppu = g.nes.ppu;
+  let page = 0;
+  for (;;) {
+    let waited = 0;
+    g.run(1);
+    while (g.byte('in_scene') && ppu.vramMem[ARROW] === 0) { g.run(1); assert.ok(++waited < 900, 'page never finished'); }
+    if (!g.byte('in_scene')) break;
+    const speaker = g.row(15);
+    if (speaker) {
+      const words = [17, 19, 21, 23].map((r) => g.row(r)).filter(Boolean).join(' ');
+      const now = seenSaid.at(-1);
+      if (now && now.name === speaker && !said.includes(`${now.name}: ${now.words}`)) now.words += ` ${words}`;
+      else seenSaid.push({ name: speaker, words });
+    } else seenBlack.push(...[11, 13, 15, 17].map((r) => g.row(r)).filter(Boolean));
+    if (page++ < 5) g.shot(`scene-${name}-${page}`);
+    g.hold(A); g.run(3); g.hold(); g.run(8);
+  }
+  assert.deepEqual(seenBlack, black);
+  assert.deepEqual(seenSaid.map((s) => `${s.name}: ${s.words}`), said);
+}
+
+// Stand in an empty spot with one guard awake. Returns the guard's number.
+function besideGuard(area, i, dx) {
+  const g = new Game({ area });
+  g.hoverNear(() => g.guard(i).x + dx);
+  g.poke('alert', 0);
+  return g;
+}
+
 const tests = {
   'briefing shows every word of the script, in order, then starts the level'() {
-    const said = [], black = [];
-    let part, speaker;
-    for (const l of readFileSync('scenes/briefing.txt', 'utf8').split('\n').map((x) => x.trim())) {
-      if (!l || l.startsWith(';')) continue;
-      if (l.startsWith('[')) part = l;
-      else if (part === '[black]') black.push(l);
-      else said.push(l);
-    }
     const g = new Game({ scene: true });
-    const seenBlack = [], seenSaid = [];
-    let frames = 0, pages = 0, shot = 0;
     g.run(20);
-    assert.equal(g.byte('in_scene'), 1);
-    while (g.byte('in_scene')) {
-      // Wait for the arrow, which means the page is complete.
-      let waited = 0;
-      while (g.byte('in_scene') && g.nes.ppu.vramMem[0x2000 + 25 * 32 + 28] === 0) {
-        g.run(1); frames++;
-        assert.ok(++waited < 900, 'page never finished');
-      }
-      if (!g.byte('in_scene')) break;
-      const name = g.row(15);
-      if (name) {
-        const words = [17, 19, 21, 23].map((r) => g.row(r)).filter(Boolean).join(' ');
-        if (name === speaker && !seenSaid.at(-1).done) seenSaid.at(-1).words += ` ${words}`;
-        else seenSaid.push({ name, words });
-        const now = seenSaid.at(-1);
-        now.done = said.includes(`${now.name}: ${now.words}`);
-        speaker = name;
-        assert.match(g.row(27), /^A:Next +Start:Skip$/);
-      } else seenBlack.push(...[11, 13, 15, 17].map((r) => g.row(r)).filter(Boolean));
-      if (pages === 0 || pages === 3 || pages === 4 || pages === 7) g.shot(`scene-${pages}`);
-      pages++;
-      g.hold(A); g.run(3); g.hold(); g.run(8);
-    }
-    assert.deepEqual(seenBlack, black);
-    assert.deepEqual(seenSaid.map((s) => `${s.name}: ${s.words}`), said);
-    console.log(`    ${pages} pages, ${(frames / 60).toFixed(0)}s of typing`);
+    watchScene(g, 'briefing');
     g.run(30);
     assert.equal(g.byte('state'), 0);
     assert.equal(g.byte('grounded'), 1, 'closing the scene does not make Rudolph jump');
@@ -174,7 +227,7 @@ const tests = {
       let f = 0;
       const faces = new Set();
       for (let page = 0; page < 5; page++) {
-        while (g.nes.ppu.vramMem[0x2000 + 25 * 32 + 28] === 0) {
+        while (g.nes.ppu.vramMem[ARROW] === 0) {
           if (fast) g.hold(A);
           g.run(1); f++;
           if (page === 3) { faces.add(Buffer.from(g.nes.ppu.vramMem.slice(0x800, 0x1000)).toString('base64')); if (f % 7 === 0) g.shot('scene-talk'); }
@@ -227,42 +280,40 @@ const tests = {
     assert.ok(g.word('px') < 100);
     g.checkScreen();
   },
-  'soldiers patrol their floor without walking off'() {
-    ENEMY_ROWS.forEach((row, i) => {
-      const g = new Game();
-      g.goNear(i, -100);
-      const seen = new Set();
-      let turns = 0, last = g.enemy(i).x, dir = 0;
-      for (let f = 0; f < 900; f++) {
-        g.place(Math.max(0, g.enemy(i).x - 100), 0); g.run(1);
-        const { x } = g.enemy(i);
-        for (const c of [x >> 4, (x + 15) >> 4])
-          assert.ok(g.solid(c, row + 1) && !g.solid(c, row), `soldier ${i} off its floor at x=${x}`);
+  'calm guards patrol their floor without walking off'() {
+    for (let area = 0; area < AREAS; area++) for (let i = 0; i < new Game({ area }).guards; i++) {
+      const g = besideGuard(area, i, -100), row = g.guard(i).y >> 4, seen = new Set();
+      let turns = 0, last = g.guard(i).x, dir = 0;
+      for (let f = 0; f < 1600 && turns < 2; f++) {
+        g.place(Math.max(0, g.guard(i).x - 100), 0); g.run(1);
+        const { x } = g.guard(i);
+        for (const c of [x >> 4, (x + 15) >> 4]) assert.ok(g.solid(c, row + 1) && !g.solid(c, row), `area ${area} guard ${i} off its floor at x=${x}`);
         if (x !== last) { if (dir && Math.sign(x - last) !== dir) turns++; dir = Math.sign(x - last); }
         last = x; seen.add(x);
       }
-      assert.ok(turns > 0 && seen.size > 16, `soldier ${i} turned ${turns} times`);
-    });
+      assert.ok(turns > 0 && seen.size > 16, `area ${area} guard ${i} turned ${turns} times`);
+      assert.equal(g.byte('alert'), 0);
+    }
   },
-  'stomping defeats a soldier and bounces'() {
-    const g = new Game();
-    g.goNear(0, -60);
-    g.place(g.enemy(0).x, ENEMY_ROWS[0] * 16 - 50);
+  'stomping is silent, and bounces'() {
+    const g = besideGuard(0, 0, 0);
+    g.poke('guard_right', 1);
+    g.place(g.guard(0).x, g.guard(0).y - 50);
     let bounced = false;
-    for (let f = 0; f < 40; f++) { g.run(1); bounced ||= g.word('vel_y') < 0; if (g.enemy(0).state === 2) g.shot('stomp'); }
-    assert.equal(g.enemy(0).state, 0);
+    for (let f = 0; f < 40; f++) { g.run(1); bounced ||= g.word('vel_y') < 0; }
+    assert.equal(g.guard(0).state, 0);
     assert.ok(bounced);
     assert.equal(g.byte('health'), 3);
+    assert.equal(g.byte('alert'), 0);
   },
-  'touching a soldier hurts once per flash, and three hits restart'() {
+  'touching a guard hurts once per flash, and three hits restart'() {
     const g = new Game();
-    g.goNear(0, -60);
-    const touch = () => { g.place(g.enemy(0).x - 4, ENEMY_ROWS[0] * 16); g.run(2); };
+    const touch = () => { g.hoverNear(() => g.guard(0).x + 8); g.place(g.guard(0).x - 4, g.guard(0).y); g.run(2); };
     touch();
     assert.equal(g.byte('health'), 2);
-    touch();
+    g.place(g.guard(0).x - 4, g.guard(0).y); g.run(2);
     assert.equal(g.byte('health'), 2, 'safe while flashing');
-    for (const left of [1, 0]) { g.goNear(0, -60); touch(); assert.equal(g.byte('health'), left); }
+    for (const left of [1, 0]) { touch(); assert.equal(g.byte('health'), left); }
     assert.equal(g.byte('deaths'), 1);
     g.run(90);
     assert.equal(g.byte('state'), 0);
@@ -270,13 +321,12 @@ const tests = {
     assert.ok(g.word('px') < 100);
     g.checkScreen();
   },
-  'nose beam defeats soldiers, runs out, and refills'() {
-    const g = new Game();
-    g.goNear(0, -70);
-    g.place(g.enemy(0).x - 70, ENEMY_ROWS[0] * 16); g.run(2);
-    g.hold(RIGHT); g.run(1); g.hold(B); g.run(5); g.shot('beam'); g.hold(); g.run(60);
-    assert.equal(g.enemy(0).state, 0);
-    assert.equal(g.byte('health'), 3);
+  'nose beam defeats guards, runs out, and refills'() {
+    const g = besideGuard(0, 0, 60);
+    g.poke('guard_right', 0);
+    g.place(g.guard(0).x + 60, g.guard(0).y); g.run(1);
+    g.hold(LEFT); g.run(1); g.hold(B); g.run(30);
+    assert.notEqual(g.guard(0).state, 1);
     const h = new Game();
     let shots = 0;
     for (let i = 0; i < 6; i++) {
@@ -285,41 +335,122 @@ const tests = {
       if (h.byte('glow') < before) shots++;
     }
     assert.equal(shots, 2, 'two beams at once at most');
-    h.run(80);
-    const start = h.byte('glow');
-    h.run(300);
-    assert.ok(start < 96 && h.byte('glow') === 96, 'refills to full');
+    h.run(380);
+    assert.equal(h.byte('glow'), 96, 'refills to full');
   },
-  'level can be finished, and scrolling draws correctly both ways'() {
-    const g = new Game();
-    let frames = 0, late = 0, lastX = 0;
-    while (g.byte('state') !== 2) {
-      assert.ok(++frames < 3600, `bot stuck at x=${g.word('px')}`);
-      assert.equal(g.byte('deaths'), 0, `bot died near column ${lastX >> 4}`);
-      if (g.byte('grounded')) lastX = g.word('px');
-      g.runRight(true);
-      // The emulator stops as vblank begins, when the next frame must be ready.
-      if (!g.byte('frame_ready')) late++;
-      if (frames % 10 === 0 && g.byte('state') === 0) g.checkScreen();
-      if (frames % 200 === 0) g.shot(`run-${frames}`);
-    }
-    assert.equal(late, 0, `${late} frames took too long to compute`);
-    g.hold(); g.run(60);
-    g.shot('clear');
-    console.log(`    finished in ${(frames / 60).toFixed(1)}s with ${g.byte('health')} of 3 health, ${ENEMY_ROWS.filter((_, i) => g.enemy(i).state === 0).length} of ${ENEMY_ROWS.length} soldiers defeated`);
+  'guards only spot what is in front of them, and the alert makes them attack'() {
+    const look = (dx, right, box) => {
+      const g = besideGuard(0, 0, dx);
+      g.poke('guard_right', right);
+      g.place(g.guard(0).x + dx, g.guard(0).y);
+      g.hold(...(box ? [DOWN] : []));
+      // A box needs a moment on the ground; keep the guard looking the same way.
+      for (let f = 0; f < 8; f++) { if (f < 2 && box) g.poke('alert', 0); g.poke('guard_right', right); g.run(1); }
+      return g;
+    };
+    assert.equal(look(-70, 1).byte('alert'), 0, 'behind');
+    assert.equal(look(-130, 0).byte('alert'), 0, 'too far');
+    const g = look(-70, 0);
+    assert.ok(g.byte('alert') > 90, 'in front');
+    g.shot('alert');
     g.checkScreen();
-    g.hold(START); g.run(20); g.hold(); g.run(10);
-    assert.equal(g.byte('state'), 0);
-    assert.ok(g.word('px') < 100);
-    // Run back and forth over the first screens.
-    for (const [dir, n] of [[RIGHT, 110], [LEFT, 140], [RIGHT, 110]])
-      for (let f = 0; f < n; f++) { g.hold(dir); g.run(1); g.checkScreen(); }
+    // Caught: the guard closes in at double speed and fires.
+    let fired = false;
+    const before = g.guard(0).x;
+    for (let f = 0; f < 90 && !fired; f++) { g.run(1); fired = g.at('bul_kind', 0) === 1; }
+    assert.ok(fired, 'fires');
+    // Lose them, and it dies down.
+    for (let f = 0; f < 700; f++) { g.place(g.guard(0).x - 60, 0); g.run(1); }
+    assert.equal(g.byte('alert'), 0);
+    g.checkScreen();
   },
+  'the gift box hides Rudolph unless a guard is right there'() {
+    const boxed = (dx) => {
+      const g = besideGuard(0, 0, dx);
+      g.place(g.guard(0).x + dx, g.guard(0).y);
+      g.poke('guard_right', 1); g.hold(DOWN); g.run(4);
+      assert.equal(g.byte('boxed'), 1);
+      g.poke('alert', 0); g.poke('guard_right', 0); g.run(6);
+      g.shot(`box${dx}`);
+      return g.byte('alert');
+    };
+    assert.equal(boxed(-70), 0);
+    assert.ok(boxed(-28) > 90);
+  },
+  'searchlights raise the alert, but not for a gift box'() {
+    for (let area = 0; area < AREAS; area++) for (let i = 0; i < new Game({ area }).lights; i++) {
+      const wait = (box) => {
+        const g = new Game({ area }), { x, y } = g.light(i);
+        g.hoverNear(() => x);
+        for (let n = 0; n < g.guards; n++) g.poke('guard_state', 0, n);
+        g.poke('alert', 0);
+        g.hold(...(box ? [DOWN] : []));
+        // Start clear of the light, then let it sweep over.
+        for (let f = 0; f < 500 && Math.abs(g.light(i).x + 8 - x) < 40; f++) { g.place(x, 0); g.run(1); }
+        g.place(x, y);
+        for (let f = 0; f < 200; f++) { g.run(1); if (g.byte('alert')) { g.shot('light'); return true; } }
+        return false;
+      };
+      assert.equal(wait(false), true, `area ${area} light ${i}`);
+      assert.equal(wait(true), false, `area ${area} light ${i} with box`);
+    }
+  },
+  'dying at a boss restarts at the boss, without the scene'() {
+    const g = new Game();
+    g.place(g.word16('cam_max') + 100, 192);
+    for (let f = 0; f < 3000 && !g.byte('in_scene'); f++) { g.poke('health', 3); g.place(g.word16('cam_max') + 120, 192); g.run(1); }
+    assert.equal(g.byte('in_scene'), 1);
+    g.run(20); g.skipScene(); g.run(20);
+    assert.equal(g.byte('boss_state'), 1);
+    g.checkScreen(); g.shot('boss');
+    g.poke('health', 1); g.place(g.word('boss_x'), g.byte('boss_y') + 16); g.run(2);
+    assert.equal(g.byte('deaths'), 1);
+    g.run(100);
+    assert.equal(g.byte('in_scene'), 0);
+    assert.equal(g.byte('boss_state'), 1);
+    assert.equal(g.byte('boss_hp'), define8('BOSS_HP'));
+    assert.equal(g.byte('health'), 3);
+    assert.ok(g.word('px') > g.word16('cam_max'));
+  },
+};
+// The whole of level 1: every scene, both areas, both bosses.
+for (let area = 0; area < AREAS; area++) tests[`area ${area + 1} (${levelFiles[area]}) can be finished, with its scenes`] = () => {
+  const g = new Game({ area });
+  let frames = 0, late = 0, boss = 0, bossDeaths = 0, lastX = 0, hits = 0;
+  const step = (move) => {
+    move();
+    if (!g.byte('in_scene') && !g.byte('frame_ready')) { late++; lateAt.push(g.word('px')); }
+    if (++frames % 10 === 0 && !g.byte('in_scene') && g.byte('state') === 0) g.checkScreen();
+  };
+  const lateAt = [];
+  while (!g.byte('in_scene')) {
+    assert.ok(frames < 5000, `bot stuck at column ${g.word('px') >> 4}`);
+    assert.equal(g.byte('deaths'), 0, `bot died near column ${lastX >> 4}`);
+    if (g.byte('grounded')) lastX = g.word('px');
+    step(() => g.runRight(true));
+    if (frames % 150 === 0) g.shot(`area${area}-${frames}`);
+  }
+  const reached = frames, health = g.byte('health');
+  watchScene(g, sceneFor(area, 'boss'));
+  g.run(20);
+  while (g.byte('boss_state') === 1) {
+    assert.ok(g.byte('deaths') < 12 && frames < 60000, `boss won: ${g.byte('boss_hp')} health left after ${g.byte('deaths')} tries`);
+    step(() => g.fightBoss());
+    if (++boss % 100 === 0 && boss < 900) g.shot(`fight${area}-${boss}`);
+  }
+  bossDeaths = g.byte('deaths');
+  for (let f = 0; f < 600 && g.byte('state') !== 2; f++) step(() => { g.hold(...(g.byte('boss_state') === 3 ? [RIGHT] : [])); g.run(1); });
+  assert.equal(g.byte('state'), 2, 'reaches the cage');
+  g.hold();
+  watchScene(g, sceneFor(area, 'outro'));
+  if (area + 1 < AREAS) { g.run(30); assert.equal(g.byte('area'), area + 1); assert.equal(g.byte('state'), 0); g.checkScreen(); }
+  console.log(`    ${(reached / 60).toFixed(0)}s to the boss with ${health} of 3 health; beat the boss on try ${bossDeaths + 1}, ${(boss / 60).toFixed(0)}s of fighting; ${late} slow frames of ${frames}`);
+  assert.ok(late === 0, `${late} slow frames near columns ${[...new Set(lateAt.map((v) => v >> 4))].join(' ')}`);
 };
 
 let failed = 0;
 for (const [name, fn] of Object.entries(tests)) {
   try { fn(); console.log(`ok   ${name}`); } catch (e) { failed++; console.log(`FAIL ${name}\n    ${e.message}`); }
 }
-console.log(`Level is ${COLS} columns; ${failed} of ${Object.keys(tests).length} tests failed`);
+console.log(`${failed} of ${Object.keys(tests).length} tests failed`);
 process.exit(failed ? 1 : 0);

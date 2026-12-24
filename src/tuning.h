@@ -26,4 +26,15 @@
 #define GLOW_MAX      96  /* three shots; refills one every 64 frames */
 #define BEAM_SPEED     4  /* whole pixels per frame */
 
+/* Stealth. Distances are in pixels. */
+#define SIGHT         96  /* how far a calm guard sees */
+#define SIGHT_ALERT  136
+#define SIGHT_BOX     32  /* how close a guard must be to notice the gift box */
+#define HEARING      120  /* guards this close turn toward a nose beam */
+#define ALERT_TICK     5  /* the alert counts 99 to 0, one step per 5 frames */
+#define RELOAD_FRAMES 70
+#define CORK_SPEED     2
+
+#define BOSS_HP        8
+
 #endif

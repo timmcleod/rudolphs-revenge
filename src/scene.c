@@ -90,7 +90,7 @@ static void begin_screen(void) {
     speaker = NOBODY;
 }
 
-static void draw_portrait(u8 x, u8 tile, u8 attr_x, u8 attr) {
+static void draw_portrait(u8 x, u8 tile, u8 attr_x, u8 attr, u8 attr_low) {
     static u8 r, i;
     static u16 at;
 
@@ -119,8 +119,8 @@ static void draw_portrait(u8 x, u8 tile, u8 attr_x, u8 attr) {
     PPU_DATA = attr;
     PPU_DATA = attr;
     vram_address(0x23D0 + attr_x);
-    PPU_DATA = attr;
-    PPU_DATA = attr;
+    PPU_DATA = attr_low;
+    PPU_DATA = attr_low;
 }
 
 static void draw_string(u16 address, const u8 *text) {
@@ -129,25 +129,32 @@ static void draw_string(u16 address, const u8 *text) {
     for (i = 0; text[i]; ++i) PPU_DATA = text[i] - 32;
 }
 
-static void radio_screen(u8 id) {
-    static u8 i, first;
+static void call_screen(u8 id, u8 in_person) {
+    static u8 i, first, lower;
 
     begin_screen();
     on_radio = 1;
     faces = radio_banks[id];
     show_mouth(0);
-    first = id << 3;
+    first = id * 12;
+    lower = radio_lower[id];
     vram_address(0x3F04);
-    for (i = 0; i < 8; ++i) PPU_DATA = radio_colors[(u8)(first + i)];
-    draw_portrait(3, 128, 1, 0x55);
-    draw_portrait(19, 192, 5, 0xAA);
-    draw_string(0x2000 + 5 * 32 + 14, "RADIO");
-    draw_string(0x2000 + 7 * 32 + 14, "12.25");
-    vram_address(0x2000 + 9 * 32 + 14);
-    for (i = 0; i < 4; ++i) PPU_DATA = TILE_BAR;
-    PPU_DATA = TILE_NOBAR;
+    for (i = 0; i < 12; ++i) PPU_DATA = radio_colors[(u8)(first + i)];
+    draw_portrait(3, 128, 1, 0x55, lower == 1 ? 0xF5 : 0x55);
+    draw_portrait(19, 192, 5, 0xAA, lower == 2 ? 0xFA : 0xAA);
+    if (!in_person) {
+        draw_string(0x2000 + 5 * 32 + 14, "RADIO");
+        draw_string(0x2000 + 7 * 32 + 14, "12.25");
+        vram_address(0x2000 + 9 * 32 + 14);
+        for (i = 0; i < 4; ++i) PPU_DATA = TILE_BAR;
+        PPU_DATA = TILE_NOBAR;
+    }
     draw_string(0x2000 + 27 * 32 + 3, "A:Next          Start:Skip");
     screen_on(0x0A);
+    if (in_person) {
+        pause(30);
+        return;
+    }
 
     PULSE1[0] = 0x84;    /* call tone */
     PULSE1[1] = 0;
@@ -227,6 +234,7 @@ static void set_speaker(void) {
 void play_scene(u8 id) {
     static u8 c;
 
+    set_program_bank(BANK_SCENES);
     in_scene = 1;
     skip = on_radio = 0;
     pad = 0xFF;          /* ignore buttons already held down */
@@ -242,7 +250,10 @@ void play_scene(u8 id) {
             home();
             pause(30);
         } else if (c == SCENE_RADIO) {
-            radio_screen(*script++);
+            call_screen(*script++, 0);
+            home();
+        } else if (c == SCENE_FACE) {
+            call_screen(*script++, 1);
             home();
         } else if (c == SCENE_SPEAKER) {
             set_speaker();

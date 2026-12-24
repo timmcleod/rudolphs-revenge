@@ -6,6 +6,8 @@
 .exportzp _nmi_count, _frame_ready, _col_ready, _col_hi, _col_lo
 .exportzp _scroll_lo, _ppu_ctrl, _ppu_mask
 .exportzp _fill_count, _fill_hi, _fill_lo, _fill_tile
+.exportzp _spr_x, _spr_y, _spr_tile, _spr_attr
+.export _begin_sprites, _draw8, _draw16, _draw16x8, _end_sprites
 .export _col_tiles, _col_attrs, _upload_column, _read_pad
 
 PPUCTRL = $2000
@@ -43,6 +45,18 @@ _fill_hi:     .res 1
 _fill_lo:     .res 1
 _fill_tile:   .res 1
 pad:          .res 1
+_spr_x:       .res 2
+_spr_y:       .res 1
+_spr_tile:    .res 1
+_spr_attr:    .res 1
+oam_next:     .res 1
+oam_full:     .res 1
+save_x:       .res 2
+save_y:       .res 1
+save_tile:    .res 1
+part:         .res 1
+parts:        .res 1
+flip:         .res 1
 
 .segment "BSS"
 _col_tiles:   .res 60   ; 30 left tiles, then 30 right tiles
@@ -202,6 +216,108 @@ _upload_column:
     adc #8
     tay
 .endrepeat
+    rts
+
+_begin_sprites:
+    lda #0
+    sta oam_next
+    sta oam_full
+    rts
+
+_draw8:
+    lda _spr_x+1        ; not 0: off either side
+    ora oam_full
+    bne :+
+    ldx oam_next
+    lda _spr_y
+    sta $0200,x
+    lda _spr_tile
+    sta $0201,x
+    lda _spr_attr
+    sta $0202,x
+    lda _spr_x
+    sta $0203,x
+    txa
+    clc
+    adc #4
+    sta oam_next
+    bne :+
+    inc oam_full
+:   rts
+
+_draw16x8:
+    lda #2
+    bne draw_parts
+_draw16:
+    lda #4
+draw_parts:
+    sta parts
+    lda _spr_x
+    sta save_x
+    lda _spr_x+1
+    sta save_x+1
+    lda _spr_y
+    sta save_y
+    lda _spr_tile
+    sta save_tile
+    lda #0
+    sta part
+    bit _spr_attr       ; V = flip x, N = flip y
+    bvc :+
+    lda #1
+:   bit _spr_attr
+    bpl :+
+    ora #2
+:   sta flip
+@next:
+    lda part
+    eor flip
+    clc
+    adc save_tile
+    sta _spr_tile
+    jsr _draw8
+    lda part
+    lsr a
+    bcs @row
+    lda save_x
+    adc #8              ; carry is clear
+    sta _spr_x
+    lda save_x+1
+    adc #0
+    sta _spr_x+1
+    jmp @more
+@row:
+    lda save_x
+    sta _spr_x
+    lda save_x+1
+    sta _spr_x+1
+    lda save_y
+    clc
+    adc #8
+    sta _spr_y
+@more:
+    inc part
+    lda part
+    cmp parts
+    bne @next
+    lda save_y
+    sta _spr_y
+    lda save_tile
+    sta _spr_tile
+    rts
+
+_end_sprites:
+    lda oam_full
+    bne @done
+    ldx oam_next
+    lda #$FF
+:   sta $0200,x
+    inx
+    inx
+    inx
+    inx
+    bne :-
+@done:
     rts
 
 ; unsigned char read_pad(void): bit 7 = A ... bit 0 = Right

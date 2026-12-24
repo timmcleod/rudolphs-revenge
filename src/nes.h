@@ -18,6 +18,7 @@ typedef unsigned int u16;
 #define PAD_A      0x80
 #define PAD_B      0x40
 #define PAD_START  0x10
+#define PAD_DOWN   0x04
 #define PAD_LEFT   0x02
 #define PAD_RIGHT  0x01
 
@@ -39,10 +40,25 @@ extern u8 fill_count, fill_hi, fill_lo, fill_tile;
 #pragma zpsym("fill_hi")
 #pragma zpsym("fill_lo")
 #pragma zpsym("fill_tile")
+extern u16 spr_x;
+extern u8 spr_y, spr_tile, spr_attr;
+#pragma zpsym("spr_x")
+#pragma zpsym("spr_y")
+#pragma zpsym("spr_tile")
+#pragma zpsym("spr_attr")
 extern u8 col_tiles[60];
 extern u8 col_attrs[8];
 void upload_column(void);
 u8 __fastcall__ read_pad(void);
+
+/* Sprites are added to an empty list each frame; earlier ones are in front.
+   Set spr_x (relative to the screen), spr_y, spr_tile, and spr_attr first.
+   Parts that are off the sides are left out. spr_* keep their values. */
+void begin_sprites(void);
+void draw8(void);
+void draw16(void);
+void draw16x8(void);
+void end_sprites(void);
 
 /* nes.c */
 void wait_frame(void);
@@ -54,5 +70,9 @@ void load_palette(const u8 *colors, u8 count);
 /* Graphics banks are 1 KB each. Backgrounds have two 2 KB windows. */
 void set_background_bank(u8 window, u8 bank);
 void set_sprite_banks(u8 first);
+/* Swaps the 8 KB at $A000. */
+#define BANK_SCENES 1
+#define BANK_GAME   2
+void set_program_bank(u8 bank);
 
 #endif
