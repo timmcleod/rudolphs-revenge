@@ -12,7 +12,7 @@ let nes;
 
 function resize() {
   // Whole-number scaling keeps every pixel the same size.
-  const scale = Math.max(1, Math.floor(Math.min(innerWidth / 256, (innerHeight - 50) / 240)));
+  const scale = Math.max(1, Math.floor(Math.min(innerWidth / 256, (innerHeight - 80) / 240)));
   screen.style.width = `${256 * scale}px`;
   screen.style.height = `${240 * scale}px`;
 }

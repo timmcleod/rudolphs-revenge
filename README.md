@@ -19,12 +19,18 @@ go on any static web host.
 | Move | Arrow keys or A/D | D-pad |
 | Jump (hold to go higher) | Space or Z | A |
 | Nose beam | X, C, or J | B |
-| Restart after clearing | Enter | Start |
+| Next page in a cutscene (hold to type faster) | Space or Z | A |
+| Skip a cutscene, or restart after clearing | Enter | Start |
 
 ## Change things
 
 - `src/tuning.h`: speed, jump height, gravity
 - `levels/level1.txt`: the level, drawn in text
 - `assets/tiles.txt`: the pixel art, drawn in text
+- `scenes/`: cutscene scripts; `briefing.txt` explains the format
+- `assets/portraits/`: radio portraits, each with a closed and an open mouth
+- `assets/font.txt`: the cutscene font
 - `src/main.c`: game code
+- `src/scene.c`: cutscene player
+- `nes.cfg`: how the cartridge (MMC3) is laid out
 - `src/crt0.s`: startup and screen-update assembly

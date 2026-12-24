@@ -1,0 +1,261 @@
+#include "nes.h"
+#include "scene.h"
+#include "../build/scenes.h"
+
+/* Screen layout, in 8-pixel tiles */
+#define TEXT_LEFT   3
+#define NAME_ROW    15
+#define RADIO_ROW   17   /* first of up to 4 lines, every other row */
+#define BLACK_ROW   11
+
+#define TYPE_FRAMES 2    /* extra frames after each letter */
+#define COMMA_PAUSE 8
+#define STOP_PAUSE  16   /* after a sentence */
+
+#define NOBODY      2
+
+u8 in_scene;
+
+static const u8 *script;
+static u8 pad, pad_new, skip;
+static u8 on_radio, faces, speaker;
+static u8 col, row;
+
+static const u8 text_colors[4] = { 0x0F, 0x08, 0x10, 0x30 };
+
+/* Shows one frame. All waiting goes through here, so Start always works. */
+static void next_frame(void) {
+    static u8 last;
+    wait_frame();
+    last = pad;
+    pad = read_pad();
+    pad_new = pad & ~last;
+    if (pad_new & PAD_START) skip = 1;
+}
+
+static void pause(u8 frames) {
+    static u8 left;
+    left = frames;
+    while (left && !skip && !(pad & PAD_A)) {
+        next_frame();
+        --left;
+    }
+}
+
+/* Draws a run of one tile on the next frame. */
+static void put(u8 x, u8 y, u8 tile, u8 count) {
+    static u16 address;
+    address = y;
+    address <<= 5;
+    address += 0x2000;
+    address += x;
+    fill_hi = (u8)(address >> 8);
+    fill_lo = (u8)address;
+    fill_tile = tile;
+    fill_count = count;
+    next_frame();
+}
+
+/* Each radio has three banks of faces: both quiet, left or right talking. */
+static void show_mouth(u8 open) {
+    static u8 bank;
+    if (!on_radio) return;
+    bank = faces;
+    if (open && speaker != NOBODY) bank += 2 + (speaker << 1);
+    set_background_bank(1, bank);
+}
+
+static void blip(void) {
+    PULSE2[0] = 0x42;
+    PULSE2[1] = 0;
+    PULSE2[2] = speaker ? 0xA0 : 0x40;
+    PULSE2[3] = speaker ? 0x08 : 0x09;
+}
+
+/* ---- Building a screen, with the display off --------------------------- */
+
+static void begin_screen(void) {
+    static u16 n;
+    static u8 i;
+
+    show_mouth(0);
+    screen_off();
+    hide_sprites();
+    set_background_bank(0, FONT_BANK);
+    vram_address(0x2000);
+    for (n = 0; n < 1024; ++n) PPU_DATA = 0;
+    load_palette(text_colors, 4);
+    vram_address(0x3F10);
+    for (i = 0; i < 16; ++i) PPU_DATA = 0x0F;
+    speaker = NOBODY;
+}
+
+static void draw_portrait(u8 x, u8 tile, u8 attr_x, u8 attr) {
+    static u8 r, i;
+    static u16 at;
+
+    at = 0x2000 + 3 * 32 + x;
+    vram_address(at);
+    PPU_DATA = TILE_TOPLEFT;
+    for (i = 0; i < 8; ++i) PPU_DATA = TILE_TOP;
+    PPU_DATA = TILE_TOPRIGHT;
+    for (r = 0; r < 8; ++r) {
+        at += 32;
+        vram_address(at);
+        PPU_DATA = TILE_LEFT;
+        for (i = 0; i < 8; ++i) {
+            PPU_DATA = tile;
+            ++tile;
+        }
+        PPU_DATA = TILE_RIGHT;
+    }
+    at += 32;
+    vram_address(at);
+    PPU_DATA = TILE_BOTTOMLEFT;
+    for (i = 0; i < 8; ++i) PPU_DATA = TILE_BOTTOM;
+    PPU_DATA = TILE_BOTTOMRIGHT;
+
+    vram_address(0x23C8 + attr_x);
+    PPU_DATA = attr;
+    PPU_DATA = attr;
+    vram_address(0x23D0 + attr_x);
+    PPU_DATA = attr;
+    PPU_DATA = attr;
+}
+
+static void draw_string(u16 address, const u8 *text) {
+    static u8 i;
+    vram_address(address);
+    for (i = 0; text[i]; ++i) PPU_DATA = text[i] - 32;
+}
+
+static void radio_screen(u8 id) {
+    static u8 i, first;
+
+    begin_screen();
+    on_radio = 1;
+    faces = radio_banks[id];
+    show_mouth(0);
+    first = id << 3;
+    vram_address(0x3F04);
+    for (i = 0; i < 8; ++i) PPU_DATA = radio_colors[(u8)(first + i)];
+    draw_portrait(3, 128, 1, 0x55);
+    draw_portrait(19, 192, 5, 0xAA);
+    draw_string(0x2000 + 5 * 32 + 14, "RADIO");
+    draw_string(0x2000 + 7 * 32 + 14, "12.25");
+    vram_address(0x2000 + 9 * 32 + 14);
+    for (i = 0; i < 4; ++i) PPU_DATA = TILE_BAR;
+    PPU_DATA = TILE_NOBAR;
+    draw_string(0x2000 + 27 * 32 + 3, "A:Next          Start:Skip");
+    screen_on(0x0A);
+
+    PULSE1[0] = 0x84;    /* call tone */
+    PULSE1[1] = 0;
+    PULSE1[2] = 0x70;
+    PULSE1[3] = 0x08;
+    pause(8);
+    PULSE1[2] = 0x54;
+    PULSE1[3] = 0x08;
+    pause(24);
+}
+
+/* ---- Text --------------------------------------------------------------- */
+
+static void clear_page(void) {
+    static u8 i, y;
+    y = on_radio ? RADIO_ROW : BLACK_ROW;
+    for (i = 0; i < 4 && !skip; ++i) {
+        put(TEXT_LEFT, y, 0, 26);
+        y += 2;
+    }
+}
+
+static void home(void) {
+    col = TEXT_LEFT;
+    row = on_radio ? RADIO_ROW : BLACK_ROW;
+}
+
+static void type_letter(u8 c) {
+    static u8 letter;
+
+    letter = c;
+    if (letter != ' ') {
+        show_mouth(col & 2);
+        if (col & 1) blip();
+        put(col, row, letter - 32, 1);
+        if (letter == '.' || letter == '?' || letter == '!') {
+            show_mouth(0);
+            pause(STOP_PAUSE);
+        } else if (letter == ',') {
+            pause(COMMA_PAUSE);
+        } else {
+            pause(TYPE_FRAMES);
+        }
+    }
+    ++col;
+}
+
+static void wait_for_button(void) {
+    static u8 blink;
+
+    show_mouth(0);
+    blink = 0;
+    pad_new = 0;
+    while (!skip && !(pad_new & (PAD_A | PAD_B))) {
+        if (!(blink & 15)) put(28, 25, (blink & 16) ? 0 : TILE_ARROW, 1);
+        else next_frame();
+        ++blink;
+    }
+    put(28, 25, 0, 1);
+}
+
+static void set_speaker(void) {
+    static u8 count, x;
+
+    speaker = *script++;
+    count = *script++;
+    put(TEXT_LEFT, NAME_ROW, 0, 26);
+    x = speaker ? TEXT_LEFT + 26 - count : TEXT_LEFT;  /* under their face */
+    while (count) {
+        put(x, NAME_ROW, *script - 32, 1);
+        ++script;
+        ++x;
+        --count;
+    }
+}
+
+void play_scene(u8 id) {
+    static u8 c;
+
+    in_scene = 1;
+    skip = on_radio = 0;
+    pad = 0xFF;          /* ignore buttons already held down */
+    script = scene_list[id];
+
+    while (!skip) {
+        c = *script++;
+        if (c == SCENE_END) break;
+        if (c == SCENE_BLACK) {
+            begin_screen();
+            on_radio = 0;
+            screen_on(0x0A);
+            home();
+            pause(30);
+        } else if (c == SCENE_RADIO) {
+            radio_screen(*script++);
+            home();
+        } else if (c == SCENE_SPEAKER) {
+            set_speaker();
+        } else if (c == SCENE_LINE) {
+            col = TEXT_LEFT;
+            row += 2;
+        } else if (c == SCENE_PAGE) {
+            wait_for_button();
+            clear_page();
+            home();
+        } else {
+            type_letter(c);
+        }
+    }
+    in_scene = 0;
+}

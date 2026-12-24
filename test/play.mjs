@@ -16,11 +16,26 @@ const COLS = define('LEVEL_COLS'), GOAL = define('META_GOAL');
 const { BUTTON_A: A, BUTTON_B: B, BUTTON_LEFT: LEFT, BUTTON_RIGHT: RIGHT, BUTTON_START: START } = jsnes.Controller;
 
 class Game {
-  constructor() {
+  constructor(options = {}) {
     this.nes = new jsnes.NES({ onFrame: (b) => { this.screen = b; }, emulateSound: false });
     this.nes.loadROM(rom);
     this.held = new Set();
+    if (options.scene) return;
     this.run(30);
+    this.skipScene();
+    this.run(30);
+  }
+  skipScene() {
+    this.hold(START); this.run(2); this.hold();
+    for (let f = 0; f < 60 && this.byte('in_scene'); f++) this.run(1);
+    assert.equal(this.byte('in_scene'), 0, 'Start skips the scene');
+  }
+  // Text on one row of a cutscene.
+  row(r) {
+    const { vramMem, vramMirrorTable } = this.nes.ppu;
+    let s = '';
+    for (let c = 3; c < 29; c++) s += String.fromCharCode(32 + vramMem[vramMirrorTable[0x2000 + r * 32 + c]]);
+    return s.trim();
   }
   byte(n) { return this.nes.cpu.mem[labels[`_${n}`] ?? assert.fail(`no label ${n}`)]; }
   word(n) { const a = labels[`_${n}`]; const v = this.nes.cpu.mem[a] | this.nes.cpu.mem[a + 1] << 8; return v > 32767 ? v - 65536 : v; }
@@ -109,6 +124,70 @@ class Game {
 }
 
 const tests = {
+  'briefing shows every word of the script, in order, then starts the level'() {
+    const said = [], black = [];
+    let part, speaker;
+    for (const l of readFileSync('scenes/briefing.txt', 'utf8').split('\n').map((x) => x.trim())) {
+      if (!l || l.startsWith(';')) continue;
+      if (l.startsWith('[')) part = l;
+      else if (part === '[black]') black.push(l);
+      else said.push(l);
+    }
+    const g = new Game({ scene: true });
+    const seenBlack = [], seenSaid = [];
+    let frames = 0, pages = 0, shot = 0;
+    g.run(20);
+    assert.equal(g.byte('in_scene'), 1);
+    while (g.byte('in_scene')) {
+      // Wait for the arrow, which means the page is complete.
+      let waited = 0;
+      while (g.byte('in_scene') && g.nes.ppu.vramMem[0x2000 + 25 * 32 + 28] === 0) {
+        g.run(1); frames++;
+        assert.ok(++waited < 900, 'page never finished');
+      }
+      if (!g.byte('in_scene')) break;
+      const name = g.row(15);
+      if (name) {
+        const words = [17, 19, 21, 23].map((r) => g.row(r)).filter(Boolean).join(' ');
+        if (name === speaker && !seenSaid.at(-1).done) seenSaid.at(-1).words += ` ${words}`;
+        else seenSaid.push({ name, words });
+        const now = seenSaid.at(-1);
+        now.done = said.includes(`${now.name}: ${now.words}`);
+        speaker = name;
+        assert.match(g.row(27), /^A:Next +Start:Skip$/);
+      } else seenBlack.push(...[11, 13, 15, 17].map((r) => g.row(r)).filter(Boolean));
+      if (pages === 0 || pages === 3 || pages === 4 || pages === 7) g.shot(`scene-${pages}`);
+      pages++;
+      g.hold(A); g.run(3); g.hold(); g.run(8);
+    }
+    assert.deepEqual(seenBlack, black);
+    assert.deepEqual(seenSaid.map((s) => `${s.name}: ${s.words}`), said);
+    console.log(`    ${pages} pages, ${(frames / 60).toFixed(0)}s of typing`);
+    g.run(30);
+    assert.equal(g.byte('state'), 0);
+    assert.equal(g.byte('grounded'), 1, 'closing the scene does not make Rudolph jump');
+    g.checkScreen();
+  },
+  'mouths move while talking, and holding A types faster'() {
+    const time = (fast) => {
+      const g = new Game({ scene: true });
+      let f = 0;
+      const faces = new Set();
+      for (let page = 0; page < 5; page++) {
+        while (g.nes.ppu.vramMem[0x2000 + 25 * 32 + 28] === 0) {
+          if (fast) g.hold(A);
+          g.run(1); f++;
+          if (page === 3) { faces.add(Buffer.from(g.nes.ppu.vramMem.slice(0x800, 0x1000)).toString('base64')); if (f % 7 === 0) g.shot('scene-talk'); }
+          assert.ok(f < 5000);
+        }
+        g.hold(); g.run(2); g.hold(A); g.run(3); if (!fast) g.hold(); g.run(8);
+      }
+      return { f, faces: faces.size };
+    };
+    const slow = time(false), fast = time(true);
+    assert.equal(slow.faces, 2);
+    assert.ok(fast.f < slow.f * 0.6, `${fast.f} vs ${slow.f} frames`);
+  },
   'starts standing on the ground'() {
     const g = new Game();
     assert.equal(g.byte('state'), 0);

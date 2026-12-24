@@ -1,0 +1,58 @@
+/* Hardware registers and helpers shared by the game and the cutscenes. */
+#ifndef NES_H
+#define NES_H
+
+typedef unsigned char u8;
+typedef unsigned int u16;
+
+#define PPU_CTRL   (*(volatile u8 *)0x2000)
+#define PPU_MASK   (*(volatile u8 *)0x2001)
+#define PPU_STATUS (*(volatile u8 *)0x2002)
+#define PPU_ADDR   (*(volatile u8 *)0x2006)
+#define PPU_DATA   (*(volatile u8 *)0x2007)
+#define PULSE1     ((volatile u8 *)0x4000)
+#define PULSE2     ((volatile u8 *)0x4004)
+#define NOISE      ((volatile u8 *)0x400C)
+#define OAM        ((u8 *)0x0200)
+
+#define PAD_A      0x80
+#define PAD_B      0x40
+#define PAD_START  0x10
+#define PAD_LEFT   0x02
+#define PAD_RIGHT  0x01
+
+#define CTRL_BASE  0x88  /* NMI on, sprites from the second pattern table */
+
+/* Shared with crt0.s */
+extern u8 nmi_count, frame_ready, col_ready, col_hi, col_lo;
+extern u8 scroll_lo, ppu_ctrl, ppu_mask;
+extern u8 fill_count, fill_hi, fill_lo, fill_tile;
+#pragma zpsym("nmi_count")
+#pragma zpsym("frame_ready")
+#pragma zpsym("col_ready")
+#pragma zpsym("col_hi")
+#pragma zpsym("col_lo")
+#pragma zpsym("scroll_lo")
+#pragma zpsym("ppu_ctrl")
+#pragma zpsym("ppu_mask")
+#pragma zpsym("fill_count")
+#pragma zpsym("fill_hi")
+#pragma zpsym("fill_lo")
+#pragma zpsym("fill_tile")
+extern u8 col_tiles[60];
+extern u8 col_attrs[8];
+void upload_column(void);
+u8 __fastcall__ read_pad(void);
+
+/* nes.c */
+void wait_frame(void);
+void hide_sprites(void);
+void screen_off(void);              /* then PPU memory can be written freely */
+void screen_on(u8 mask);            /* also resets the scroll position */
+void vram_address(u16 address);
+void load_palette(const u8 *colors, u8 count);
+/* Graphics banks are 1 KB each. Backgrounds have two 2 KB windows. */
+void set_background_bank(u8 window, u8 bank);
+void set_sprite_banks(u8 first);
+
+#endif

@@ -1,26 +1,8 @@
+#include "nes.h"
+#include "scene.h"
 #include "tuning.h"
 #include "../build/assets.h"
 
-typedef unsigned char u8;
-typedef unsigned int u16;
-
-#define PPU_CTRL   (*(volatile u8 *)0x2000)
-#define PPU_MASK   (*(volatile u8 *)0x2001)
-#define PPU_STATUS (*(volatile u8 *)0x2002)
-#define PPU_ADDR   (*(volatile u8 *)0x2006)
-#define PPU_DATA   (*(volatile u8 *)0x2007)
-#define PULSE1     ((volatile u8 *)0x4000)
-#define PULSE2     ((volatile u8 *)0x4004)
-#define NOISE      ((volatile u8 *)0x400C)
-#define OAM        ((u8 *)0x0200)
-
-#define PAD_A      0x80
-#define PAD_B      0x40
-#define PAD_START  0x10
-#define PAD_LEFT   0x02
-#define PAD_RIGHT  0x01
-
-#define CTRL_BASE  0x88  /* NMI on, sprites from the second pattern table */
 #define MASK_ON    0x18  /* left 8 pixels hidden, so sprites slide off cleanly */
 
 #define FLIP_X     0x40
@@ -48,22 +30,6 @@ typedef unsigned int u16;
 #define FALLING    3
 
 #define MAX_SHOTS  2
-
-/* Shared with crt0.s */
-extern u8 nmi_count, frame_ready, col_ready, col_hi, col_lo;
-extern u8 scroll_lo, ppu_ctrl, ppu_mask;
-#pragma zpsym("nmi_count")
-#pragma zpsym("frame_ready")
-#pragma zpsym("col_ready")
-#pragma zpsym("col_hi")
-#pragma zpsym("col_lo")
-#pragma zpsym("scroll_lo")
-#pragma zpsym("ppu_ctrl")
-#pragma zpsym("ppu_mask")
-extern u8 col_tiles[60];
-extern u8 col_attrs[8];
-void upload_column(void);
-u8 __fastcall__ read_pad(void);
 
 /* Not static, so the test can find them in the label file. */
 u8 state, timer, grounded, deaths;
@@ -96,12 +62,6 @@ static const u8 palettes[32] = {
     0x01, 0x0F, 0x16, 0x36,  /* toy soldier: boots and hat, coat, face */
     0x01, 0x30, 0x30, 0x30
 };
-
-static void wait_frame(void) {
-    u8 n = nmi_count;
-    frame_ready = 1;
-    while (n == nmi_count) {}
-}
 
 /* ---- Level drawing ---------------------------------------------------- */
 
@@ -141,30 +101,18 @@ static void build_column(u8 col) {
     col_lo = (col & 15) << 1;
 }
 
-static void hide_sprites(void) {
-    static u8 i;
-    i = 0;
-    do {
-        OAM[i] = 0xFF;
-    } while (++i);
-}
-
 static void start_level(void) {
     static u8 i;
 
-    ppu_mask = 0;
-    wait_frame();
-    PPU_CTRL = 0;
-
-    i = PPU_STATUS;
-    PPU_ADDR = 0x3F;
-    PPU_ADDR = 0x00;
-    for (i = 0; i < 32; ++i) PPU_DATA = palettes[i];
+    screen_off();
+    set_background_bank(0, 0);
+    set_background_bank(1, 2);
+    set_sprite_banks(4);
+    load_palette(palettes, 32);
     for (i = 0; i < 32; ++i) {
         build_column(i);
         upload_column();
     }
-    col_ready = 0;
     hide_sprites();
 
     pos_x = START_COL * 256;
@@ -174,7 +122,6 @@ static void start_level(void) {
     vel_x = vel_y = 0;
     cam = 0;
     cam_col = 0;
-    scroll_lo = 0;
     grounded = coyote = buffer = facing = anim = 0;
     hurt = 0;
     health = MAX_HEALTH;
@@ -188,10 +135,7 @@ static void start_level(void) {
     }
     state = PLAYING;
 
-    ppu_ctrl = CTRL_BASE;
-    ppu_mask = MASK_ON;
-    i = PPU_STATUS;      /* clear a stale vblank flag before enabling NMI */
-    PPU_CTRL = CTRL_BASE;
+    screen_on(MASK_ON);
 }
 
 static void update_camera(void) {
@@ -617,7 +561,9 @@ void main(void) {
 
     ppu_ctrl = CTRL_BASE;
     PPU_CTRL = CTRL_BASE;   /* wait_frame needs the vblank interrupt */
+    play_scene(SCENE_ID_BRIEFING);
     start_level();
+    pad = 0xFF;             /* a button still held from the scene is not a new press */
     for (;;) {
         last = pad;
         pad = read_pad();

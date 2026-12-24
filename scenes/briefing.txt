@@ -1,0 +1,32 @@
+; Kringle's first call, before level 1.
+;
+;   [black]             white text on a black screen, centered, one line per line
+;   [radio left right]  a radio call between two people in assets/portraits
+;   NAME: words         one of them talks; long lines wrap by themselves
+; A blank line starts a new page. ";" starts a comment.
+
+[black]
+DECEMBER 23
+23:47 HOURS
+
+NORTH POLE
+OUTER PERIMETER
+
+Santa Claus has been
+missing for 36 hours.
+
+[radio kringle rudolph]
+KRINGLE: Rudolph. Do you read me?
+RUDOLPH: I read you. Who is this?
+KRINGLE: Call me Kringle. I'm a friend of Santa's.
+RUDOLPH: He never mentioned you.
+KRINGLE: He wouldn't. Now listen. A shadow council of elves has him. They've been digging under the workshop for years.
+RUDOLPH: And the team?
+KRINGLE: Taken. All eight. Dasher and Dancer are being held past the perimeter. Start there.
+RUDOLPH: What about guards?
+KRINGLE: Toy soldiers. They don't sleep and they don't talk. Jump on them, or put a beam through them.
+RUDOLPH: And when I find the others?
+KRINGLE: Send them to my safe house. I'll take care of them.
+RUDOLPH: ...Why me?
+KRINGLE: Because they left you behind, Rudolph. They always did. That was their mistake.
+RUDOLPH: I'm going in.

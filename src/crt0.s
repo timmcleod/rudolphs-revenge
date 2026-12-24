@@ -5,6 +5,7 @@
 .export __STARTUP__ : absolute = 1
 .exportzp _nmi_count, _frame_ready, _col_ready, _col_hi, _col_lo
 .exportzp _scroll_lo, _ppu_ctrl, _ppu_mask
+.exportzp _fill_count, _fill_hi, _fill_lo, _fill_tile
 .export _col_tiles, _col_attrs, _upload_column, _read_pad
 
 PPUCTRL = $2000
@@ -17,10 +18,16 @@ PPUDATA = $2007
 OAMDMA = $4014
 JOY1 = $4016
 
+; MMC3 cartridge registers
+BANK_SELECT = $8000
+BANK_DATA = $8001
+MIRRORING = $A000
+IRQ_OFF = $E000
+
 .segment "HEADER"
     .byte "NES", $1A
-    .byte 2, 1          ; 2 x 16 KB PRG, 1 x 8 KB CHR
-    .byte $01, $00      ; mapper 0, vertical mirroring (for horizontal scrolling)
+    .byte 8, 16         ; 8 x 16 KB PRG, 16 x 8 KB CHR
+    .byte $41, $00      ; mapper 4 (MMC3), vertical mirroring
 
 .segment "ZEROPAGE"
 _nmi_count:   .res 1
@@ -31,15 +38,27 @@ _col_lo:      .res 1    ; left tile column, 0-30, always even
 _scroll_lo:   .res 1
 _ppu_ctrl:    .res 1
 _ppu_mask:    .res 1
+_fill_count:  .res 1    ; when not 0, draw this many copies of fill_tile
+_fill_hi:     .res 1
+_fill_lo:     .res 1
+_fill_tile:   .res 1
 pad:          .res 1
 
 .segment "BSS"
 _col_tiles:   .res 60   ; 30 left tiles, then 30 right tiles
 _col_attrs:   .res 8
 
+; Only the last 8 KB is guaranteed to be in place at power-on, so start there
+; and tell the cartridge to keep all of $C000-$FFFF fixed.
+.segment "BOOT"
+boot:
+    sei
+    lda #0
+    sta BANK_SELECT
+    jmp reset
+
 .segment "STARTUP"
 reset:
-    sei
     cld
     ldx #$40
     stx $4017           ; no APU frame IRQ
@@ -66,6 +85,17 @@ reset:
 :   bit PPUSTATUS
     bpl :-
 
+    sta IRQ_OFF
+    lda #0              ; vertical mirroring, for horizontal scrolling
+    sta MIRRORING
+    ldx #6              ; bank 0 (levels) at $8000
+    stx BANK_SELECT
+    sta BANK_DATA
+    inx                 ; bank 1 (cutscenes) at $A000
+    stx BANK_SELECT
+    lda #1
+    sta BANK_DATA
+
     lda #<$0800
     sta sp
     lda #>$0800
@@ -89,10 +119,25 @@ nmi:
     lda #$02
     sta OAMDMA
     lda _col_ready
-    beq @scroll
+    beq @fill
     jsr _upload_column
     lda #0
     sta _col_ready
+@fill:
+    ldx _fill_count
+    beq @scroll
+    lda #0              ; advance one tile per write
+    sta PPUCTRL
+    bit PPUSTATUS
+    lda _fill_hi
+    sta PPUADDR
+    lda _fill_lo
+    sta PPUADDR
+    lda _fill_tile
+:   sta PPUDATA
+    dex
+    bne :-
+    stx _fill_count
 @scroll:
     bit PPUSTATUS
     lda _scroll_lo
@@ -176,7 +221,7 @@ _read_pad:
     rts
 
 .segment "VECTORS"
-    .addr nmi, reset, irq
+    .addr nmi, boot, irq
 
 .segment "CHARS"
-    .incbin "build/tiles.chr"
+    .incbin "build/chr.bin"
