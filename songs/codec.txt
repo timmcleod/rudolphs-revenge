@@ -1,0 +1,12 @@
+; Radio calls: barely there, so the voices stand out.
+speed 10
+voices pad pad
+[A]
+p1 a3 . . . . . . . . . . . . . . . g3 . . . . . . . . . . . . . . -
+tri a1 . . . - - - - - - - - - - - - f1 . . . - - - - - - - - e1 . - -
+drm - - - - h - - - - - - - h - h -
+[B]
+p1 c4 . . . . . . . b3 . . . . . . . a3 . . . . . . . g#3 . . . . . . -
+tri a1 . . . - - - - e1 . . . - - - - f1 . . . - - - - e1 . . . - - - -
+drm - - - - h - - - - - - - h - h -
+order A A B

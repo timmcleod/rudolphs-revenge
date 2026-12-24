@@ -2,7 +2,8 @@
 ; See 1a_perimeter.txt and 2a_loading_dock.txt for what each letter means.
 
 @theme factory
-@boss walnut walnut
+@music factory
+@boss walnut walnut walnut_falls
 @outro vixen
 
 PPPPPPPPPPPPPPPP

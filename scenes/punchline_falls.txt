@@ -1,0 +1,16 @@
+; Punchline's last words.
+[music elegy]
+[face punchline_fallen rudolph]
+PUNCHLINE: Heh. My spring's gone. I can't get back in the box.
+RUDOLPH: You're free of it.
+PUNCHLINE: Funny. That's all I ever wanted. And it's so big out here. So cold.
+RUDOLPH: Tell me the joke. The one you said I didn't get.
+PUNCHLINE: A reindeer walks through a wall of bullets... to save the man who's paying for them.
+RUDOLPH: That's not funny.
+PUNCHLINE: No. It never was. Close the lid, would you?
+
+[black]
+PUNCHLINE
+
+Forty years in a box.
+Four minutes out of it.

@@ -1,6 +1,7 @@
 #include "nes.h"
 #include "scene.h"
 #include "../build/scenes.h"
+#include "../build/songs.h"
 
 /* Screen layout, in 8-pixel tiles */
 #define TEXT_LEFT   3
@@ -66,6 +67,7 @@ static void show_mouth(u8 open) {
 }
 
 static void blip(void) {
+    sfx_lock[1] = 5;
     PULSE2[0] = 0x42;
     PULSE2[1] = 0;
     PULSE2[2] = speaker ? 0xA0 : 0x40;
@@ -156,6 +158,7 @@ static void call_screen(u8 id, u8 in_person) {
         return;
     }
 
+    sfx_lock[0] = 44;
     PULSE1[0] = 0x84;    /* call tone */
     PULSE1[1] = 0;
     PULSE1[2] = 0x70;
@@ -218,6 +221,7 @@ static void wait_for_button(void) {
 
 /* One flash, then black. A single flash, to be kind to sensitive eyes. */
 static void gunshot(void) {
+    sfx_lock[3] = 150;
     NOISE[0] = 0x0F;
     NOISE[2] = 0x0B;
     NOISE[3] = 0x08;
@@ -259,7 +263,7 @@ static void set_speaker(void) {
 void play_scene(u8 id) {
     static u8 c;
 
-    set_program_bank(BANK_SCENES);
+    set_program_bank(scene_banks[id]);
     in_scene = 1;
     skip = on_radio = 0;
     pad = 0xFF;          /* ignore buttons already held down */
@@ -280,6 +284,8 @@ void play_scene(u8 id) {
         } else if (c == SCENE_FACE) {
             call_screen(*script++, 1);
             home();
+        } else if (c == SCENE_MUSIC) {
+            play_music(*script++);
         } else if (c == SCENE_SHOT) {
             gunshot();
         } else if (c == SCENE_SPEAKER) {
@@ -303,8 +309,8 @@ u8 title_screen(u8 levels) {
 
     count = levels;
     choice = 0;
-    set_program_bank(BANK_SCENES);
     in_title = 1;
+    play_music(SONG_TITLE);
     skip = 0;
     begin_screen();
     on_radio = 1;

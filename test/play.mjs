@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
+import { execFile } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import * as jsnes from 'jsnes';
 
 const rom = readFileSync('build/rudolph.nes', 'binary');
@@ -13,11 +15,16 @@ const header = readFileSync('build/assets.h', 'utf8');
 const define = (n) => +header.match(new RegExp(`#define ${n} (\\d+)`))[1];
 const GOAL = define('META_GOAL'), AREAS = define('AREA_COUNT'), MAX_GUARDS = define('MAX_GUARDS'), MAX_LIGHTS = define('MAX_LIGHTS');
 const levelFiles = readdirSync('levels').filter((f) => f.endsWith('.txt')).sort();
-const sceneFor = (area, kind) => readFileSync(`levels/${levelFiles[area]}`, 'utf8').match(new RegExp(`^@${kind} (?:\\S+ )?(\\S+)$`, 'm'))?.[1];
+const directive = (area, kind) => readFileSync(`levels/${levelFiles[area]}`, 'utf8').match(new RegExp(`^@${kind} (.+)$`, 'm'))?.[1].split(' ') ?? [];
+const sceneFor = (area, kind) => ({ intro: directive(area, 'intro')[0], outro: directive(area, 'outro')[0], boss: directive(area, 'boss')[1], defeat: directive(area, 'boss')[2] })[kind];
+const SONGS = ['none', ...readdirSync('songs').filter((f) => f.endsWith('.txt')).sort().map((f) => f.slice(0, -4))];
 const BULLET_TILES = ['CORK', 'KNIFE', 'BOMB'].map((n) => define(`SPR_${n}`));
 const ARROW = 0x2000 + 25 * 32 + 28;
 const define8 = (n) => +readFileSync('src/tuning.h', 'utf8').match(new RegExp(`#define ${n}\\s+(\\d+)`))[1];
 const { BUTTON_A: A, BUTTON_B: B, BUTTON_LEFT: LEFT, BUTTON_RIGHT: RIGHT, BUTTON_START: START, BUTTON_DOWN: DOWN } = jsnes.Controller;
+
+// C names get an underscore; names inside the assembly files don't.
+const address = (n) => labels[`_${n}`] ?? labels[n] ?? assert.fail(`no label ${n}`);
 
 class Game {
   constructor(options = {}) {
@@ -46,10 +53,10 @@ class Game {
     for (let c = 3; c < 29; c++) s += String.fromCharCode(32 + vramMem[vramMirrorTable[0x2000 + r * 32 + c]]);
     return s.trim();
   }
-  byte(n) { return this.nes.cpu.mem[labels[`_${n}`] ?? assert.fail(`no label ${n}`)]; }
+  byte(n) { return this.at(n, 0); }
   word(n) { const a = labels[`_${n}`]; const v = this.nes.cpu.mem[a] | this.nes.cpu.mem[a + 1] << 8; return v > 32767 ? v - 65536 : v; }
-  poke(n, v, i = 0) { this.nes.cpu.mem[labels[`_${n}`] + i] = v; }
-  at(n, i) { return this.nes.cpu.mem[labels[`_${n}`] + i]; }
+  poke(n, v, i = 0) { this.nes.cpu.mem[address(n) + i] = v; }
+  at(n, i) { return this.nes.cpu.mem[address(n) + i]; }
   get guards() { return this.at('area_info', this.byte('area') * 8 + 5); }
   get lights() { return this.at('area_info', this.byte('area') * 8 + 6); }
   guard(i) {
@@ -57,6 +64,7 @@ class Game {
       y: this.at('guard_y', i), right: this.at('guard_right', i) };
   }
   light(i) { return { x: this.at('light_x', i * 2) | this.at('light_x', i * 2 + 1) << 8, y: this.at('light_rows', this.byte('area') * MAX_LIGHTS + i) * 16 }; }
+  get song() { return SONGS[this.byte('music_song')]; }
   // Put Rudolph somewhere, standing still.
   place(x, y) {
     const set = (n, v) => { this.poke(n, v & 255); this.poke(n, v >> 8 & 255, 1); };
@@ -219,7 +227,7 @@ function watchScene(g, name) {
       if (now && now.name === speaker && !said.includes(`${now.name}: ${now.words}`)) now.words += ` ${words}`;
       else seenSaid.push({ name: speaker, words });
     } else seenBlack.push(...[11, 13, 15, 17].map((r) => g.row(r)).filter(Boolean));
-    if (page++ < 5 || name === 'vixen') g.shot(`scene-${name}-${page}`);
+    if (page++ < 5 || name.endsWith('falls')) g.shot(`scene-${name}-${page}`);
     g.hold(A); g.run(3); g.hold(); g.run(8);
   }
   assert.deepEqual(seenBlack, black);
@@ -246,6 +254,25 @@ const tests = {
     press(START); g.run(60);
     assert.equal(g.byte('in_title'), 0);
     assert.equal(g.byte('area'), AREAS - 2);
+  },
+  'every song makes sound, and no two sound alike'() {
+    const heard = new Map();
+    for (let n = 1; n < SONGS.length; n++) {
+      const g = new Game({ title: true });
+      g.poke('music_song', n); g.poke('starting', 1);
+      const track = [], p = g.nes.papu;
+      const parts = { square1: 0, square2: 0, triangle: 0, noise: 0 };
+      for (let f = 0; f < 480; f++) {
+        g.run(1);
+        track.push(p.square1.progTimerMax, p.triangle.progTimerMax);
+        if (g.at('note', 0)) parts.square1++;
+        if (g.at('note', 2)) parts.triangle++;
+      }
+      assert.ok(parts.triangle > 40, `${SONGS[n]} has bass`);
+      const key = track.join();
+      assert.ok(!heard.has(key), `${SONGS[n]} sounds like ${heard.get(key)}`);
+      heard.set(key, SONGS[n]);
+    }
   },
   'conveyor belts carry Rudolph'() {
     const ride = (tile) => {
@@ -370,10 +397,10 @@ const tests = {
   },
   'touching a guard hurts once per flash, and three hits restart'() {
     const g = new Game();
-    const touch = () => { g.hoverNear(() => g.guard(0).x + 8); g.place(g.guard(0).x - 4, g.guard(0).y); g.run(2); };
+    const touch = () => { g.hoverNear(() => g.guard(0).x + 8); g.poke('guard_right', 0); g.place(g.guard(0).x - 4, g.guard(0).y); g.run(2); };
     touch();
     assert.equal(g.byte('health'), 2);
-    g.place(g.guard(0).x - 4, g.guard(0).y); g.run(2);
+    g.poke('guard_right', 0); g.place(g.guard(0).x - 4, g.guard(0).y); g.run(2);
     assert.equal(g.byte('health'), 2, 'safe while flashing');
     for (const left of [1, 0]) { touch(); assert.equal(g.byte('health'), left); }
     assert.equal(g.byte('deaths'), 1);
@@ -400,44 +427,103 @@ const tests = {
     h.run(380);
     assert.equal(h.byte('glow'), 96, 'refills to full');
   },
-  'guards only spot what is in front of them, and the alert makes them attack'() {
-    const look = (dx, right, box) => {
-      const g = besideGuard(0, 0, dx);
-      g.poke('guard_right', right);
-      g.place(g.guard(0).x + dx, g.guard(0).y);
-      g.hold(...(box ? [DOWN] : []));
-      // A box needs a moment on the ground; keep the guard looking the same way.
-      for (let f = 0; f < 8; f++) { if (f < 2 && box) g.poke('alert', 0); g.poke('guard_right', right); g.run(1); }
+  'guards only spot what is inside the dashes, and the alert makes them attack'() {
+    const look = (dx, dy = 0) => {
+      const g = besideGuard(0, 1, dx);
+      g.poke('guard_right', 0, 1);
+      g.run(1);
+      for (let f = 0; f < 6; f++) { g.place(g.guard(1).x + dx, g.guard(1).y + dy); g.poke('guard_right', 0, 1); g.run(1); }
       return g;
     };
-    assert.equal(look(-70, 1).byte('alert'), 0, 'behind');
-    assert.equal(look(-130, 0).byte('alert'), 0, 'too far');
-    const g = look(-70, 0);
+    const calm = look(-110);
+    assert.equal(calm.byte('alert'), 0, 'past the end of the dashes');
+    calm.shot('cone');
+    // The dashes on screen reach exactly as far as he sees.
+    const oam = calm.shown.oam, xs = [];
+    for (let i = 0; i < 256; i += 4) if (oam[i] < 240 && oam[i + 1] === define('SPR_DASH')) xs.push(oam[i + 3] + calm.shown.cam);
+    assert.equal(xs.length, 12);
+    assert.ok(Math.abs(calm.guard(1).x + 8 - Math.min(...xs) - calm.at('guard_view', 1)) <= 2);
+    assert.equal(look(70).byte('alert'), 0, 'behind');
+    assert.equal(look(-60, -45).byte('alert'), 0, 'above the dashes');
+    assert.ok(look(-90).byte('alert') > 90, 'just inside');
+    const g = look(-60);
     assert.ok(g.byte('alert') > 90, 'in front');
-    g.shot('alert');
-    g.checkScreen();
-    // Caught: the guard closes in at double speed and fires.
+    assert.equal(g.song, 'alert');
+    g.shot('alert'); g.checkScreen();
     let fired = false;
-    const before = g.guard(0).x;
     for (let f = 0; f < 90 && !fired; f++) { g.run(1); fired = g.at('bul_kind', 0) === 1; }
     assert.ok(fired, 'fires');
-    // Lose them, and it dies down.
-    for (let f = 0; f < 700; f++) { g.place(g.guard(0).x - 60, 0); g.run(1); }
+    // Lose them: hunting, then searching, then calm, each with its music.
+    const songs = [];
+    for (let f = 0; f < 700; f++) { g.place(g.guard(1).x - 60, 0); g.run(1); if (songs.at(-1) !== g.song) songs.push(g.song); if (g.byte('alert') === 40) g.shot('evade'); }
+    assert.deepEqual(songs, ['alert', 'evade', directive(0, 'music')[0]]);
     assert.equal(g.byte('alert'), 0);
-    g.checkScreen();
   },
-  'the gift box hides Rudolph unless a guard is right there'() {
-    const boxed = (dx) => {
-      const g = besideGuard(0, 0, dx);
-      g.place(g.guard(0).x + dx, g.guard(0).y);
-      g.poke('guard_right', 1); g.hold(DOWN); g.run(4);
-      assert.equal(g.byte('boxed'), 1);
-      g.poke('alert', 0); g.poke('guard_right', 0); g.run(6);
-      g.shot(`box${dx}`);
-      return g.byte('alert');
-    };
-    assert.equal(boxed(-70), 0);
-    assert.ok(boxed(-28) > 90);
+  'walls block the view'() {
+    // The first guard stands past two crates; stand on their other side.
+    const g = besideGuard(0, 0, 0);
+    let c = g.guard(0).x >> 4;
+    const row = g.guard(0).y >> 4;
+    while (!g.solid(c, row)) c--;
+    const right = c;
+    while (g.solid(c, row)) c--;
+    for (let f = 0; f < 200; f++) {
+      g.place(c * 16, row * 16); g.poke('guard_right', 0); g.run(1);
+      if (g.guard(0).x < (right + 3) * 16) break;
+    }
+    assert.ok(g.guard(0).x - c * 16 < 96, 'near enough to see, but for the wall');
+    assert.equal(g.byte('alert'), 0);
+  },
+  'sneaking up behind a guard and pressing B is a silent takedown'() {
+    const g = besideGuard(0, 0, 80);
+    g.poke('health', 2);
+    g.poke('guard_right', 0);
+    g.place(g.guard(0).x + 60, g.guard(0).y);
+    let steps = 0;
+    while (g.word('px') - g.guard(0).x > 24) { g.hold(LEFT); g.run(1); assert.ok(++steps < 300); }
+    assert.equal(g.byte('alert'), 0);
+    g.shot('grab');
+    g.hold(B); g.run(4); g.shot('takedown'); g.hold(); g.run(80);
+    assert.equal(g.guard(0).state, 0);
+    assert.equal(g.byte('alert'), 0);
+    assert.equal(g.byte('glow'), 96, 'no beam was fired');
+    assert.equal(g.byte('health'), 3, 'wins back a heart');
+  },
+  'from the front, B is just a beam'() {
+    const g = besideGuard(0, 0, -24);
+    g.poke('guard_right', 0); g.place(g.guard(0).x - 24, g.guard(0).y); g.run(1);
+    g.hold(B); g.run(3);
+    assert.notEqual(g.guard(0).state, 4);
+  },
+  'an unseen gift box draws a guard in, puzzles him, and turns his back'() {
+    const g = besideGuard(0, 1, -56);
+    // Get in while his back is turned, then let him turn around.
+    g.poke('guard_right', 1, 1); g.place(g.guard(1).x - 56, g.guard(1).y);
+    g.hold(DOWN); g.run(3);
+    assert.equal(g.byte('boxed'), 1);
+    assert.equal(g.byte('box_seen'), 0);
+    g.poke('guard_right', 0, 1);
+    const moods = [];
+    for (let f = 0; f < 700 && moods.at(-1) !== 3; f++) {
+      g.run(1);
+      const m = g.at('guard_mood', 1);
+      if (moods.at(-1) !== m) { moods.push(m); if (m) g.shotSoon = 20; }
+      if (g.shotSoon && !--g.shotSoon) g.shot(`mood${m}`);
+      assert.equal(g.byte('alert'), 0);
+    }
+    assert.deepEqual(moods, [0, 1, 2, 3]);
+    assert.equal(g.guard(1).right, 1, 'back turned');
+    assert.equal(g.byte('health'), 3);
+    // Strike straight out of the box.
+    g.run(10); g.hold(DOWN, B); g.run(3); g.hold(); g.run(80);
+    assert.equal(g.guard(1).state, 0);
+    assert.equal(g.byte('alert'), 0);
+  },
+  'getting into the box in plain sight fools nobody'() {
+    const g = besideGuard(0, 1, -60);
+    g.place(g.guard(1).x - 60, g.guard(1).y); g.poke('guard_right', 0, 1); g.poke('guard_timer', 255, 1);
+    g.hold(DOWN); g.run(12);
+    assert.ok(g.byte('alert') > 90);
   },
   'searchlights raise the alert, but not for a gift box'() {
     for (let area = 0; area < AREAS; area++) for (let i = 0; i < new Game({ area }).lights; i++) {
@@ -495,6 +581,7 @@ for (let area = 0; area < AREAS; area++) tests[`area ${area + 1} (${levelFiles[a
   const reached = frames, health = g.byte('health');
   watchScene(g, sceneFor(area, 'boss'));
   g.run(20);
+  assert.equal(g.song, directive(area, 'boss')[0], 'boss has a theme');
   while (g.byte('boss_state') === 1) {
     assert.ok(g.byte('deaths') < 12 && frames < 60000, `boss won: ${g.byte('boss_hp')} health left after ${g.byte('deaths')} tries`);
     const hp = g.byte('health'), was = { mode: g.byte('boss_mode'), x: g.word('px'), bx: g.word('boss_x'), y: g.word('py'), b: g.bullets() };
@@ -503,6 +590,13 @@ for (let area = 0; area < AREAS; area++) tests[`area ${area + 1} (${levelFiles[a
     if (++boss % 100 === 0 && boss < 900) g.shot(`fight${area}-${boss}`);
   }
   bossDeaths = g.byte('deaths');
+  assert.equal(g.byte('boss_state'), 2, 'falls dramatically');
+  for (let f = 0; f < 50; f++) step(() => { g.hold(); g.run(1); });
+  g.shot(`fall${area}`);
+  watchScene(g, sceneFor(area, 'defeat'));
+  g.run(30);
+  assert.equal(g.byte('boss_state'), 3);
+  g.checkScreen(); g.shot(`remains${area}`);
   for (let f = 0; f < 600 && g.byte('state') !== 2; f++) step(() => { g.hold(...(g.byte('boss_state') === 3 ? [RIGHT] : [])); g.run(1); });
   assert.equal(g.byte('state'), 2, 'reaches the cage');
   g.hold();
@@ -518,10 +612,26 @@ for (let area = 0; area < AREAS; area++) tests[`area ${area + 1} (${levelFiles[a
   assert.ok(late === 0, `${late} slow frames near columns ${[...new Set(lateAt.map((v) => v >> 4))].join(' ')}`);
 };
 
-let failed = 0;
-for (const [name, fn] of Object.entries(tests)) {
-  if (process.env.ONLY && !name.includes(process.env.ONLY)) continue;
-  try { fn(); console.log(`ok   ${name}`); } catch (e) { failed++; console.log(`FAIL ${name}\n    ${e.message}`); }
+const all = Object.entries(tests);
+if (process.env.ONLY || process.env.PART) {
+  let failed = 0;
+  for (const [i, [name, fn]] of all.entries()) {
+    if (process.env.ONLY ? !name.includes(process.env.ONLY) : i !== +process.env.PART) continue;
+    try { fn(); console.log(`ok   ${name}`); } catch (e) { failed++; console.log(`FAIL ${name}\n    ${e.message}`); }
+  }
+  process.exit(failed ? 1 : 0);
+} else {
+  // One process per test, a few at a time, slowest (last) first.
+  const waiting = all.map((_, i) => i).reverse(), results = [];
+  const worker = async () => {
+    for (let i; (i = waiting.shift()) !== undefined;) {
+      results[i] = await new Promise((done) => execFile(process.execPath, process.argv.slice(1),
+        { env: { ...process.env, PART: String(i) } }, (error, stdout, stderr) => done({ failed: !!error, text: stdout + stderr })));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(6, availableParallelism() - 2)) }, worker));
+  console.log(results.map((r) => r.text).join('').trimEnd());
+  const failed = results.filter((r) => r.failed).length;
+  console.log(`${failed} of ${all.length} tests failed`);
+  process.exit(failed ? 1 : 0);
 }
-console.log(`${failed} of ${Object.keys(tests).length} tests failed`);
-process.exit(failed ? 1 : 0);

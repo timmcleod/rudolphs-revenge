@@ -1,0 +1,13 @@
+; They lost you, and they are looking.
+speed 7
+voices pluck pad
+[A]
+p2 d#4 . . . . . . . d4 . . . . . . . d#4 . . . . . . . e4 . . . d#4 . . .
+tri d2 - d2 - - - - - d2 - d2 - - - - -
+drm h h h - h h h -
+[B]
+p1 - - - - a4 - g#4 - - - - - g4 - - - - - - - f#4 - g4 - - - - - g#4 - a4 -
+p2 d#4 . . . . . . . d4 . . . . . . . d#4 . . . . . . . e4 . . . d#4 . . .
+tri d2 - d2 - - - - - d2 - d2 - - - f2 -
+drm k h h - h h s -
+order A B

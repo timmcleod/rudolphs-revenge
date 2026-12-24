@@ -1,4 +1,4 @@
-/* Toy soldiers, searchlights, and the alert they raise. */
+/* Toy soldiers, searchlights, steam, and the alert. */
 #include "game.h"
 #pragma code-name ("GAME")
 #pragma rodata-name ("GAME")
@@ -7,14 +7,26 @@
 #define WALKING    1
 #define SQUASHED   2
 #define FALLING    3
+#define CHOKED     4   /* taken down from behind */
+
+/* What a walking guard has on his mind */
+#define PATROL     0
+#define CURIOUS    1   /* walking up to the gift box */
+#define STARING    2
+#define SHRUGGING  3   /* turned his back on it */
 
 u8 alert;
-u8 guard_state[MAX_GUARDS], guard_right[MAX_GUARDS];
+u8 guard_state[MAX_GUARDS], guard_right[MAX_GUARDS], guard_mood[MAX_GUARDS];
 u16 guard_x[MAX_GUARDS];
 u8 guard_y[MAX_GUARDS];
-static u8 guard_timer[MAX_GUARDS];       /* squash time, or time to reload */
-static u8 guard_bang[MAX_GUARDS];        /* "!" over the head */
+u8 guard_view[MAX_GUARDS];               /* clear distance ahead, in pixels */
+static u8 guard_timer[MAX_GUARDS];       /* reloading, or lying down */
+static u8 guard_wait[MAX_GUARDS];        /* staring or shrugging */
+static u8 guard_bang[MAX_GUARDS];        /* "!" or "?" over the head */
+static u8 guard_bored[MAX_GUARDS];       /* already checked this box */
 static u8 guard_count, alert_tick;
+u8 box_seen;                             /* someone watched him get in */
+static u8 hidden, hunting;               /* worked out once per frame */
 
 u16 light_x[MAX_LIGHTS];
 static u16 light_home[MAX_LIGHTS];
@@ -24,7 +36,7 @@ void reset_guards(void) {
     static u8 i, at;
     static const u8 *info;
 
-    alert = alert_tick = 0;
+    alert = alert_tick = box_seen = 0;
     info = area_info + (area << 3);
     guard_count = at_boss ? 0 : info[5];   /* bosses fight alone */
     light_count = at_boss ? 0 : info[6];
@@ -34,6 +46,7 @@ void reset_guards(void) {
         guard_x[i] = (u16)guard_cols[at] << 4;
         guard_y[i] = guard_rows[at] << 4;
         guard_right[i] = guard_timer[i] = guard_bang[i] = 0;
+        guard_mood[i] = guard_bored[i] = guard_view[i] = 0;
         ++at;
     }
     at = area * MAX_LIGHTS;
@@ -94,56 +107,113 @@ void hear_shot(void) {
     for (i = 0; i < guard_count; ++i) {
         if (guard_state[i] != WALKING) continue;
         x = guard_x[i];
-        if ((u16)(px + HEARING - x) < 2 * HEARING) guard_right[i] = px > x;
+        if ((u16)(px + HEARING - x) < 2 * HEARING) {
+            guard_right[i] = px > x;
+            guard_mood[i] = PATROL;
+        }
     }
 }
 
-/* In front, at about the same height, close enough, and nothing between. */
-static u8 sees_player(u8 number) {
-    static u8 i, range, col, steps, row;
-    static u16 gap;
-    static int dy;
+/* How far guard i can see before a wall. The dashes drawn on screen and the
+   test for spotting Rudolph both use this, so what you see is what he sees. */
+static void measure_view(u8 number) {
+    static u8 i, range, col, clear;
+    static u16 eye;
     static const u8 *p;
 
     i = number;
-    dy = py - guard_y[i];
-    if (dy < -20 || dy > 20) return 0;
-    range = SIGHT;
-    if (alert) range = SIGHT_ALERT;
-    if (boxed) range = SIGHT_BOX;
-    if (guard_right[i]) {
-        gap = px - guard_x[i];
-        col = (u8)(guard_x[i] >> 4);
-    } else {
-        gap = guard_x[i] - px;
-        col = (u8)(px >> 4);
-    }
-    if (gap >= range) return 0;          /* wraps to a huge gap when behind */
-    steps = (u8)gap >> 4;
-    row = guard_y[i] >> 4;
+    range = alert ? SIGHT_ALERT : SIGHT;
+    eye = guard_x[i] + 8;
+    col = (u8)(eye >> 4);
     p = level + ((u16)col << 4);
-    p += row;
-    while (steps) {
-        p += 16;
-        if (meta_solid[*p]) return 0;
-        --steps;
+    p += guard_y[i] >> 4;
+    if (guard_right[i]) clear = 16 - ((u8)eye & 15);
+    else clear = (u8)eye & 15;
+    while (clear < range) {
+        if (guard_right[i]) {
+            ++col;
+            p += 16;
+            if (col >= level_cols) break;
+        } else {
+            if (!col) break;
+            --col;
+            p -= 16;
+        }
+        if (meta_solid[*p]) break;
+        clear += 16;
     }
+    if (clear > range) clear = range;
+    guard_view[i] = clear;
+}
+
+/* Is Rudolph (or his box) inside the dashes? They spread with distance. */
+static u8 in_view(u8 number) {
+    static u8 i, spread;
+    static u16 gap;
+    static int eye;
+
+    i = number;
+    if (guard_right[i]) gap = px - guard_x[i];
+    else gap = guard_x[i] - px;
+    if (gap >= guard_view[i]) return 0;  /* wraps to a huge gap when behind */
+    spread = (u8)gap >> 3;
+    spread += (u8)gap >> 5;
+    spread += 3;
+    eye = guard_y[i] + 5;
+    if (py + 15 < eye - spread) return 0;
+    if (py > eye + spread) return 0;
     return 1;
 }
 
-/* Guards look at the map only when lined up with the tile grid: at the next
-   tile, and at the floor under it. */
-static void walk(u8 number) {
+/* Called as Rudolph gets into the box. It only works if nobody saw. */
+void enter_box(void) {
+    static u8 i;
+    box_seen = 0;
+    for (i = 0; i < guard_count; ++i) {
+        guard_bored[i] = 0;
+        if (guard_state[i] != WALKING) continue;
+        measure_view(i);
+        if (in_view(i)) box_seen = 1;
+    }
+}
+
+/* Close behind him, on the same floor, and he suspects nothing. */
+static u8 can_grab(u8 number) {
+    static u8 i;
+    static u16 gap;
+
+    i = number;
+    if (guard_state[i] != WALKING || hunting || !grounded) return 0;
+    if (py != guard_y[i]) return 0;
+    if (guard_right[i]) gap = guard_x[i] - px;
+    else gap = px - guard_x[i];
+    return gap < REACH;
+}
+
+u8 takedown(void) {
+    static u8 i;
+    for (i = 0; i < guard_count; ++i) {
+        if (!can_grab(i)) continue;
+        guard_state[i] = CHOKED;
+        guard_timer[i] = 60;
+        guard_bang[i] = 0;
+        facing = guard_right[i] ? 0 : FLIP_X;
+        if (health < MAX_HEALTH) ++health;   /* the reward for patience */
+        takedown_sound();
+        return 1;
+    }
+    return 0;
+}
+
+/* One pixel forward. Guards look at the map only when lined up with the tile
+   grid: at the next tile, and the floor under it. Returns 0 if blocked. */
+static u8 walk(u8 number) {
     static const u8 *p;
     static u8 i, col, row;
     static u16 x;
 
     i = number;
     x = guard_x[i];
-    if (alert) {                         /* chase */
-        if (px + 8 < x) guard_right[i] = 0;
-        else if (px > x + 8) guard_right[i] = 1;
-    }
     if (!((u8)x & 15)) {
         col = (u8)(x >> 4);
         if (guard_right[i]) ++col;
@@ -151,14 +221,52 @@ static void walk(u8 number) {
         row = guard_y[i] >> 4;
         p = level + ((u16)col << 4);
         if (col >= (u8)(level_cols - 16) ||   /* the arena is the boss's */
-             meta_solid[p[row]] || !meta_solid[p[(u8)(row + 1)]]) {
-            if (!alert) guard_right[i] ^= 1;
-            return;
-        }
+            meta_solid[p[row]] || !meta_solid[p[(u8)(row + 1)]]) return 0;
     }
     if (guard_right[i]) ++x;
     else --x;
     guard_x[i] = x;
+    return 1;
+}
+
+static void think(u8 number) {
+    static u8 i;
+    static u16 gap;
+
+    i = number;
+    if (guard_bang[i]) return;           /* startled */
+    if (hunting) {
+        guard_mood[i] = PATROL;
+        if (px + 8 < guard_x[i]) guard_right[i] = 0;
+        else if (px > guard_x[i] + 8) guard_right[i] = 1;
+        walk(i);
+        return;
+    }
+    if (guard_mood[i] == SHRUGGING) {
+        if (!--guard_wait[i]) guard_mood[i] = PATROL;
+        return;
+    }
+    if (!hidden) guard_mood[i] = PATROL; /* the box is gone */
+    if (guard_mood[i] == STARING) {
+        if (--guard_wait[i]) return;
+        guard_right[i] ^= 1;             /* "Must be nothing." */
+        guard_mood[i] = SHRUGGING;
+        guard_wait[i] = SHRUG_FRAMES;
+        guard_bored[i] = 1;
+        return;
+    }
+    if ((u8)(frame + i) & 1) return;     /* half speed when calm */
+    if (guard_mood[i] == CURIOUS) {
+        gap = guard_right[i] ? px - guard_x[i] : guard_x[i] - px;
+        if (gap <= 20 || gap > 200 || !walk(i)) {
+            guard_mood[i] = STARING;
+            guard_wait[i] = STARE_FRAMES;
+            guard_bang[i] = 40;
+            puzzled_sound();
+        }
+        return;
+    }
+    if (!walk(i)) guard_right[i] ^= 1;
 }
 
 static void look(u8 number) {
@@ -166,9 +274,21 @@ static void look(u8 number) {
 
     i = number;
     if (guard_timer[i]) --guard_timer[i];
-    if ((u8)(frame + i) & 3) return;     /* take turns, to save time */
-    if (!sees_player(i)) return;
-    if (!alert) guard_bang[i] = 45;
+    /* Take turns, and skip frames that are busy drawing a new column. */
+    if (((u8)(frame + i) & 3) || col_ready) return;
+    measure_view(i);
+    if (!in_view(i)) return;
+    if (hidden) {
+        /* Just a gift box. Odd place for one, though. */
+        if (guard_mood[i] == PATROL && !guard_bored[i]) {
+            guard_mood[i] = CURIOUS;
+            guard_bang[i] = 40;
+            puzzled_sound();
+        }
+        return;
+    }
+    if (alert <= HUNT_ABOVE) guard_bang[i] = 45;
+    guard_mood[i] = PATROL;
     raise_alert();
     if (!guard_timer[i] && !guard_bang[i]) {
         guard_timer[i] = RELOAD_FRAMES;
@@ -195,26 +315,35 @@ static void touch(u8 number) {
         guard_timer[i] = 20;
         bounce_player();
         hit_sound();
-    } else {
-        hurt_player(x);
+        return;
     }
+    /* Brushing against his back, or bumping the box, does no harm. */
+    if (hidden || can_grab(i)) return;
+    hurt_player(x);
 }
 
 static void draw_guard(u8 number) {
-    static u8 i;
+    static u8 i, icon;
 
     i = number;
     spr_x = guard_x[i] - cam;
     spr_y = guard_y[i] - 1;
+    icon = 0;
     if (guard_bang[i]) {
         --guard_bang[i];
+        icon = guard_mood[i] == PATROL ? SPR_BANGTOP : SPR_QUERYTOP;
+    }
+    if (guard_state[i] == WALKING && can_grab(i)) icon = SPR_HOOF;
+    if (icon) {
         spr_x += 4;
         spr_y -= 18;
-        spr_tile = SPR_BANGTOP;
+        spr_tile = icon;
         spr_attr = PAL_RUDOLPH;
-        draw8();
+        if (icon != SPR_HOOF) {
+            draw8();
+            spr_tile = icon + 1;
+        }
         spr_y += 8;
-        spr_tile = SPR_BANGBOT;
         draw8();
         spr_x -= 4;
         spr_y += 10;
@@ -223,9 +352,30 @@ static void draw_guard(u8 number) {
     if (!guard_right[i]) spr_attr = PAL_GUARD | FLIP_X;
     spr_tile = SPR_SOLDIER1;
     if (guard_state[i] == SQUASHED) spr_tile = SPR_SQUASHED;
+    else if (guard_state[i] == CHOKED) spr_tile = SPR_CHOKED;
     else if (guard_state[i] == FALLING) spr_attr |= FLIP_Y;
     else if ((u8)guard_x[i] & 8) spr_tile = SPR_SOLDIER2;
+    if (guard_state[i] == CHOKED && guard_timer[i] < 20 && (guard_timer[i] & 2)) return;
     draw16();
+}
+
+static void draw_view(u8 number) {
+    static u8 i;
+
+    i = number;
+    cone_steps = guard_view[i] >> 4;
+    spr_x = guard_x[i] - cam;
+    spr_y = guard_y[i];
+    if (guard_right[i]) {
+        cone_left = 0;
+        spr_x += 16;
+    } else {
+        cone_left = 1;
+        spr_x -= 8;
+    }
+    spr_attr = PAL_RUDOLPH;
+    spr_tile = alert ? SPR_DASHRED : SPR_DASH;
+    draw_cone();
 }
 
 static void update_lights(void) {
@@ -276,27 +426,34 @@ void update_guards(void) {
             --alert;
         }
     }
+    hidden = boxed && !box_seen;
+    hunting = alert > HUNT_ABOVE && !hidden;
     for (i = 0; i < guard_count; ++i) {
         s = guard_state[i];
         /* Guards stand still until they are about to scroll into view. */
         if (s == GONE || (u16)(guard_x[i] + 32 - cam) >= 320) continue;
         if (s == WALKING) {
-            if (alert || ((u8)(frame + i) & 1)) {
-                if (!guard_bang[i]) walk(i);
-            }
+            think(i);
             if (state == PLAYING) {
                 look(i);
                 touch(i);
             }
-        } else if (s == SQUASHED) {
-            if (!--guard_timer[i]) guard_state[i] = GONE;
-        } else {
+        } else if (s == FALLING) {
             guard_y[i] += 4;
             if (guard_y[i] >= 224) guard_state[i] = GONE;
+        } else {
+            if (!--guard_timer[i]) guard_state[i] = GONE;
         }
         if (guard_state[i] != GONE) draw_guard(i);
     }
     update_lights();
     update_jets();
-    set_sky(alert ? 0x06 : 0x0F);
+    /* Last, so that if sprites run out, it is only the dashes. */
+    for (i = 0; i < guard_count; ++i) {
+        if (guard_state[i] != WALKING || (u16)(guard_x[i] + 32 - cam) >= 320) continue;
+        draw_view(i);
+    }
+    s = 0x0F;
+    if (alert) s = alert > HUNT_ABOVE ? 0x06 : 0x07;
+    set_sky(s);
 }

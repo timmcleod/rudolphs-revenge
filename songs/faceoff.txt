@@ -1,0 +1,12 @@
+; Before a boss fight.
+speed 8
+voices pad pluck
+[A]
+p1 d4 . . . . . . . . . . . . . . . d#4 . . . . . . . . . . . . . . .
+tri d2 - - - - - d2 - - - - - - - d2 -
+drm k - - - - - k - - - - - - - h h
+[B]
+p1 f4 . . . . . . . e4 . . . . . . . d#4 . . . . . . . d4 . . . . . . -
+tri d2 - - - - - d2 - a#1 - - - - - c#2 -
+drm k - - - - - k - - - - - s - h h
+order A B

@@ -1,0 +1,14 @@
+; Bauble: a lit fuse, an oom-pah, and a bang at the end of every phrase.
+speed 6
+voices stab pluck
+[A]
+p1 c5 - d#5 - g5 - f#5 - f5 - d#5 - d5 - g4 - c5 - d#5 - g5 - g#5 - b5 - - - g5 - - -
+p2 - - d#4 - - - d#4 - - - d#4 - - - d4 - - - d#4 - - - f4 - - - d4 - - - d4 -
+tri c2 - g2 - c2 - g2 - c2 - g2 - b1 - g2 - c2 - g2 - g#1 - d#2 - g1 - d2 - g1 - - -
+drm h h h h h h h h h h h h h h h h h h h h h h h h s s s s o - - -
+[B]
+p1 g#5 - g5 - f#5 - f5 - e5 - d#5 - d5 - c#5 - c5 - c5 c5 - - b4 - c5 - - - - - - -
+p2 c4 - - - c4 - - - b3 - - - b3 - - - c4 - c4 c4 - - g3 - c4 - - - - - - -
+tri g#1 - d#2 - g#1 - d#2 - g1 - d2 - g1 - d2 - c2 - c2 c2 - - g1 - c2 - - - - - - -
+drm h h h h h h h h h h h h h h h h s - s s - - s - o - - - t - t -
+order A A B A B

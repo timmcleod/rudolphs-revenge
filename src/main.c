@@ -2,10 +2,12 @@
 #include "game.h"
 #include "scene.h"
 #include "../build/area_scenes.h"
+#include "../build/songs.h"
 
 /* Not static, so the test can find them in the label file. */
 u8 state, timer, deaths, area, frame, pad, pad_new;
 u8 at_boss;              /* reached the boss: restart from there */
+static u8 mourned;       /* the boss's last words have been said */
 
 static void draw_hud(void) {
     static u8 i, n, need;
@@ -46,7 +48,7 @@ static void draw_hud(void) {
         spr_y = 39;
         spr_x = 16;
         spr_attr = PAL_WHITE;
-        spr_tile = SPR_ALERT;
+        spr_tile = alert > HUNT_ABOVE ? SPR_ALERT : SPR_EVADE;
         for (i = 0; i < 5; ++i) {
             draw8();
             spr_x += 7;
@@ -70,6 +72,7 @@ static void draw_hud(void) {
 static void start_area(void) {
     set_program_bank(BANK_GAME);
     state = PLAYING;
+    mourned = 0;
     load_area();
     reset_player();
     reset_guards();
@@ -84,6 +87,30 @@ static void meet_boss(void) {
     play_scene(area_boss_scene[area]);
     at_boss = 1;
     start_area();
+}
+
+/* After the fight: last words, then back to the same spot in the arena. */
+static void bury_boss(void) {
+    mourned = 1;
+    play_scene(area_defeat_scene[area]);
+    set_program_bank(BANK_GAME);
+    reset_shots();
+    boxed = strike = 0;
+    show_level();
+    pad = 0xFF;
+}
+
+/* The music follows the action. */
+static void choose_song(void) {
+    static u8 song;
+
+    song = area_song[area];
+    if (state == DEAD || boss_state == FALLING_DOWN) song = SONG_NONE;
+    else if (boss_state == FIGHTING) song = boss_song[area_info[(u8)((area << 3) + 7)]];
+    else if (boss_state == BEATEN) song = SONG_ELEGY;
+    else if (alert > HUNT_ABOVE) song = SONG_ALERT;
+    else if (alert) song = SONG_EVADE;
+    play_music(song);
 }
 
 /* Returns once the hostage is rescued. */
@@ -127,6 +154,11 @@ static void play_area(void) {
             meet_boss();
             continue;
         }
+        if (state == PLAYING && boss_state == BEATEN && !mourned) {
+            bury_boss();
+            continue;
+        }
+        choose_song();
         draw_hud();
         draw_player();
         update_shots();

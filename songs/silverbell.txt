@@ -1,0 +1,19 @@
+; Silverbell: an icy waltz of chimes.
+speed 6
+voices bell pluck
+[A]
+p1 e5 . b5 . g5 . e6 . b5 . g5 . d#5 . b5 . f#5 . d#6 . b5 . f#5 .
+p2 - - - - g4 - b4 - - - g4 - - - - - f#4 - b4 - - - f#4 -
+tri e2 . . . b2 - . . b2 - . . b1 . . . f#2 - . . f#2 - . .
+drm k - - - h - - - h - h -
+[B]
+p1 c5 . g5 . e5 . c6 . g5 . e5 . b4 . f#5 . d#5 . b5 . a5 . f#5 .
+p2 - - - - e4 - g4 - - - e4 - - - - - d#4 - f#4 - - - a4 -
+tri c2 . . . g2 - . . g2 - . . b1 . . . f#2 - . . f#2 - . .
+drm k - - - h - - - h - h -
+[C]
+p1 g6 . . . f#6 . e6 . . . d#6 . e6 . . . b5 . g5 . . . . . 
+p2 b4 e5 g5 e5 b4 e5 g5 e5 b4 e5 g5 e5 a4 c5 e5 c5 a4 c5 e5 c5 b4 d#5 f#5 d#5
+tri e2 . e2 . e2 . d2 . d2 . d2 . c2 . c2 . c2 . b1 . b1 . b1 .
+drm k - h - h - s - h - h h
+order A B A B C C

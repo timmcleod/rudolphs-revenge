@@ -1,0 +1,15 @@
+; Colonel Walnut's last words.
+[music elegy]
+[face walnut_fallen rudolph]
+WALNUT: Cracked. After all these years. At ease, soldier.
+RUDOLPH: You promised me an answer.
+WALNUT: I was carved to guard a tree. One night a year, children slept, and I stood watch. It was a good post.
+RUDOLPH: And then?
+WALNUT: Then he said peace needed teeth. So he gave me missiles. I never asked why. Good soldiers don't.
+RUDOLPH: He. Who is he?
+WALNUT: You already know that voice, son. You've been taking orders from it all night.
+
+[black]
+COLONEL WALNUT
+
+He stood his post.

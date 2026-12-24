@@ -19,14 +19,20 @@ go on any static web host.
 | Move | Arrow keys or A/D | D-pad |
 | Jump (hold to go higher) | Up, W, Space, or Z | A |
 | Nose beam | X, C, or J | B |
+| Silent takedown, close behind a guard | X, C, or J | B |
 | Hide in the gift box | Hold Down or S | Hold Down |
 | Next page in a cutscene (hold to type faster) | Up, W, Space, or Z | A |
 | Start, or skip a cutscene | Enter | Start |
 | Pick a level on the title screen | Left and Right | Left and Right |
+| Mute | M | |
 
-Guards and searchlights that spot you raise the alert: guards speed up, chase,
-and shoot until the counter runs out. Stomping a guard is silent, but a nose
-beam makes nearby guards turn around.
+The dashes in front of a guard show exactly what he can see. Step inside them,
+or into a searchlight, and the alert goes up: guards chase and shoot, then
+search, then calm down. Nose beams are loud; stomps and takedowns are silent,
+and a takedown wins back a heart.
+
+Get into the gift box while nobody is looking, and a guard who notices it will
+walk over, puzzle over it, and turn his back. That is your chance.
 
 ## Change things
 
@@ -34,10 +40,12 @@ beam makes nearby guards turn around.
 - `levels/`: each area, drawn in text; `1a_perimeter.txt` explains the format
 - `assets/tiles.txt`: the pixel art, drawn in text
 - `scenes/`: cutscene scripts; `briefing.txt` explains the format
+- `songs/`: the music, as text; `sneak.txt` explains the format
 - `assets/portraits/`: radio portraits, each with a closed and an open mouth
 - `assets/font.txt`: the cutscene font
 - `src/main.c`: the order of play; `level`, `player`, `shots`, `guards`, `boss`,
   and `sound` each have their own file next to it
 - `src/scene.c`: cutscene player
+- `src/music.s`: music player
 - `nes.cfg`: how the cartridge (MMC3) is laid out
 - `src/crt0.s`: startup and screen-update assembly

@@ -4,10 +4,12 @@
 ;   [radio left right]  a radio call between two people in assets/portraits
 ;                       (rudolph_patch.txt also speaks as RUDOLPH)
 ;   [face left right]   the same two people, talking in person
+;   [music name]        starts a song from songs/, or "none"
 ;   [shot]              a gunshot, then darkness; follow it with [black]
 ;   NAME: words         one of them talks; long lines wrap by themselves
 ; A blank line starts a new page. ";" starts a comment.
 
+[music codec]
 [black]
 DECEMBER 23
 23:47 HOURS

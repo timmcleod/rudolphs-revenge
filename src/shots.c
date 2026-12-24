@@ -1,7 +1,5 @@
 /* Rudolph's nose beams, and everything thrown at him. */
 #include "game.h"
-#pragma code-name ("GAME")
-#pragma rodata-name ("GAME")
 
 u8 shot_on[MAX_SHOTS];
 static u16 shot_x[MAX_SHOTS];

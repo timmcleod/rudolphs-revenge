@@ -46,6 +46,9 @@ extern u8 spr_y, spr_tile, spr_attr;
 #pragma zpsym("spr_y")
 #pragma zpsym("spr_tile")
 #pragma zpsym("spr_attr")
+extern u8 cone_steps, cone_left;
+#pragma zpsym("cone_steps")
+#pragma zpsym("cone_left")
 extern u8 col_tiles[60];
 extern u8 col_attrs[8];
 void upload_column(void);
@@ -58,6 +61,7 @@ void begin_sprites(void);
 void draw8(void);
 void draw16(void);
 void draw16x8(void);
+void draw_cone(void);
 void end_sprites(void);
 
 /* nes.c */
@@ -71,10 +75,16 @@ void load_palette(const u8 *colors, u8 count);
 void set_background_bank(u8 window, u8 bank);
 void set_sprite_banks(u8 first);
 /* Swaps the 8 KB at $A000. */
-#define BANK_SCENES 1
 #define BANK_GAME   2
 void set_program_bank(u8 bank);
 /* Swaps the 8 KB at $8000, which holds level maps. */
 void set_level_bank(u8 bank);
+
+/* music.s. Song numbers are in build/songs.h. Sound effects take over a
+   channel (0 and 1 pulse, 2 triangle, 3 noise) for some frames. */
+void __fastcall__ play_music(u8 song);
+void music_tick(void);
+extern u8 music_song;
+extern u8 sfx_lock[4];
 
 #endif

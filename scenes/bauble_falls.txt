@@ -1,0 +1,19 @@
+; Bauble's last words.
+[music elegy]
+[face bauble_fallen rudolph]
+BAUBLE: Ohh. Oh, that was a good one. Did you see the colors?
+RUDOLPH: Stay still. You're bleeding.
+BAUBLE: You know what nobody tells you about ornaments? They hang you up one month a year. The other eleven, you're in a box in the dark.
+RUDOLPH: You said a new fleet. How many?
+BAUBLE: Nine. I wired the hearts myself. They tick. Tick, tick, tick.
+BAUBLE: You should step back now, Rudolph. I saved the prettiest one for me.
+RUDOLPH: Bauble. Don't.
+BAUBLE: Merry Christmas to all!
+
+[shot]
+
+[black]
+BAUBLE
+
+He went off
+just once.

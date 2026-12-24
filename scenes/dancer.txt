@@ -1,4 +1,5 @@
 ; After Bauble, Dancer is free. End of level 1.
+[music rescue]
 [black]
 DANCER
 RESCUED
@@ -10,6 +11,7 @@ DANCER: Listen to me. I heard them through the wall. There's a door in the toy f
 RUDOLPH: Nine? There are eight of you.
 DANCER: Yours was at the bottom.
 
+[music codec]
 [radio kringle rudolph]
 KRINGLE: Send Dancer to the safe house. Two down, six to go.
 RUDOLPH: Kringle. What's the new fleet?

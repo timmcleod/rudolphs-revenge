@@ -8,7 +8,7 @@ const context = canvas.getContext('2d');
 const image = context.createImageData(256, 240);
 const pixels = new Uint32Array(image.data.buffer);
 const FRAME_MS = 1000 / 60.0988;
-let nes;
+let nes, speakers;
 
 function resize() {
   // Whole-number scaling keeps every pixel the same size.
@@ -30,10 +30,13 @@ const KEYS = {
 function createSpeakers() {
   const audio = new AudioContext();
   audio.resume();
+  const volume = audio.createGain();
+  volume.connect(audio.destination);
   const samples = new Float32Array(4096);
   let count = 0, playAt = 0;
   return {
     sampleRate: audio.sampleRate,
+    toggleMute() { volume.gain.value = volume.gain.value ? 0 : 1; },
     write(left, right) { if (count < samples.length) samples[count++] = (left + right) / 2; },
     flush() {
       const now = audio.currentTime;
@@ -43,7 +46,7 @@ function createSpeakers() {
         buffer.getChannelData(0).set(samples.subarray(0, count));
         const source = audio.createBufferSource();
         source.buffer = buffer;
-        source.connect(audio.destination);
+        source.connect(volume);
         source.start(playAt);
         playAt += buffer.duration;
       }
@@ -58,7 +61,7 @@ function start(event) {
   event.preventDefault();
   startButton.remove();
 
-  const speakers = createSpeakers();
+  speakers = createSpeakers();
   nes = new jsnes.NES({
     sampleRate: speakers.sampleRate,
     onAudioSample: speakers.write,
@@ -90,6 +93,8 @@ function onKey(event) {
   const button = KEYS[event.keyCode];
   if (!nes) {
     if (event.type === 'keydown') start(event);
+  } else if (event.code === 'KeyM') {
+    if (event.type === 'keydown' && !event.repeat) speakers.toggleMute();
   } else if (button !== undefined && (event.type === 'keyup' || !(event.metaKey || event.ctrlKey))) {
     event.preventDefault();
     if (event.type === 'keydown') nes.buttonDown(1, button);

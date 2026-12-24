@@ -27,11 +27,15 @@
 #define BEAM_SPEED     4  /* whole pixels per frame */
 
 /* Stealth. Distances are in pixels. */
-#define SIGHT         96  /* how far a calm guard sees */
-#define SIGHT_ALERT  136
-#define SIGHT_BOX     32  /* how close a guard must be to notice the gift box */
+#define SIGHT         96  /* how far a calm guard sees; the dashes show it */
+#define SIGHT_ALERT  128  /* at most 128 */
+#define REACH         30  /* how close to sneak up for a takedown */
+#define STRIKE_FRAMES 16
+#define STARE_FRAMES  80  /* how long a guard puzzles over the gift box */
+#define SHRUG_FRAMES 150  /* and then stands with his back to it */
 #define HEARING      120  /* guards this close turn toward a nose beam */
 #define ALERT_TICK     5  /* the alert counts 99 to 0, one step per 5 frames */
+#define HUNT_ABOVE    60  /* above this guards chase; below, they only search */
 #define RELOAD_FRAMES 70
 #define CORK_SPEED     2
 

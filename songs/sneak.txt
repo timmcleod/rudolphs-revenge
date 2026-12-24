@@ -1,0 +1,30 @@
+; Sneaking outdoors. This file also explains the format.
+;   speed N          frames per step (60 frames a second); smaller is faster
+;   voices A B       sound of p1 and p2: pluck, soft, lead, bell, stab, or pad
+;   [NAME]           a pattern, with a line for each part it uses:
+;     p1 p2          the two melody channels
+;     tri            bass (the triangle channel)
+;     drm            drums: k kick, s snare, h hat, o crash, t tom
+;   order A A B      how the patterns play; the song then loops
+; Each step is a note (d4, f#4), "." to hold it, or "-" for silence. Short
+; lines repeat to fill the pattern.
+speed 8
+voices pluck pad
+[A]
+tri d2 - - d2 - - d2 - f2 - e2 - c2 - - -
+drm h - h - h - h h
+[B]
+p2 d4 . . . . . . . . . . . f4 . e4 . a3 . . . . . . . . . . . c4 . c#4 .
+tri d2 - - d2 - - d2 - f2 - e2 - c2 - - -
+drm h - h - s - h h
+[C]
+p1 - - a4 - g#4 - a4 - - - d5 . c5 - a4 - - - f4 - e4 - f4 - - - g4 . g#4 . a4 .
+p2 d4 . . . . . . . . . . . f4 . e4 . a3 . . . . . . . . . . . c4 . c#4 .
+tri d2 - - d2 - - d2 - f2 - e2 - c2 - - -
+drm k - h - s - h h
+[D]
+p1 f4 . . . e4 . d4 . c#4 . . . . . . . a4 . . . g4 . f4 . e4 . . . . . . -
+p2 d4 . . . . . . . a3 . . . . . . . f4 . . . . . . . c#4 . . . . . . .
+tri a#1 - - a#1 - - a#1 - d2 - c#2 - a1 - - -
+drm k - h - s - h h
+order A A B B C C D D B

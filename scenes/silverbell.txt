@@ -1,4 +1,5 @@
 ; Before the first mini-boss.
+[music faceoff]
 [face silverbell rudolph]
 SILVERBELL: Shhh. Hear that? No bells tonight. I cut the ringers out myself.
 RUDOLPH: Where's Dasher?

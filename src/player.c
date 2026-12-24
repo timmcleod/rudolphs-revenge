@@ -7,7 +7,7 @@
 u16 pos_x, px;
 int pos_y, py;
 int vel_x, vel_y;
-u8 grounded, facing, boxed, health, glow, hurt;
+u8 grounded, facing, boxed, health, glow, hurt, strike;
 static u8 coyote, buffer, anim;
 
 void reset_player(void) {
@@ -27,7 +27,7 @@ void reset_player(void) {
     pos_x = px << 4;
     pos_y = py << 4;
     vel_x = vel_y = 0;
-    grounded = coyote = buffer = facing = anim = boxed = hurt = 0;
+    grounded = coyote = buffer = facing = anim = boxed = hurt = strike = 0;
     health = MAX_HEALTH;
     glow = GLOW_MAX;
 }
@@ -140,12 +140,27 @@ void update_player(void) {
     if (hurt) --hurt;
     if ((frame & 1) && glow < GLOW_MAX) ++glow;
 
+    if (strike) {
+        --strike;
+        vel_x = 0;
+        return;
+    }
+    /* Close behind a guard, B is a silent takedown, even from the box. */
+    if ((pad_new & PAD_B) && grounded && takedown()) {
+        strike = STRIKE_FRAMES;
+        boxed = 0;
+        vel_x = 0;
+        return;
+    }
+
     /* Inside the gift box, Rudolph can only sit still. */
-    boxed = 0;
     if (grounded && (pad & PAD_DOWN)) {
+        if (!boxed) enter_box();
         boxed = 1;
         pad &= PAD_DOWN | PAD_START;
         pad_new = 0;
+    } else {
+        boxed = 0;
     }
     move_x();
     move_y();
@@ -160,7 +175,7 @@ void fall_dead(void) {
 }
 
 void hurt_player(u16 from_x) {
-    if (hurt || state != PLAYING) return;
+    if (hurt || strike || state != PLAYING) return;
     hurt_sound();
     --health;
     vel_y = -HURT_HOP;
@@ -198,7 +213,9 @@ void draw_player(void) {
         spr_attr = facing;   /* palette 0 */
         draw16();
     }
-    if (!grounded) {
+    if (strike) {
+        spr_tile = SPR_PUNCH1;
+    } else if (!grounded) {
         spr_tile = SPR_BODY4;
     } else if (vel_x) {
         ++anim;

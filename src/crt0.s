@@ -7,7 +7,8 @@
 .exportzp _scroll_lo, _ppu_ctrl, _ppu_mask
 .exportzp _fill_count, _fill_hi, _fill_lo, _fill_tile
 .exportzp _spr_x, _spr_y, _spr_tile, _spr_attr
-.export _begin_sprites, _draw8, _draw16, _draw16x8, _end_sprites
+.export _begin_sprites, _draw8, _draw16, _draw16x8, _draw_cone, _end_sprites
+.exportzp _cone_steps, _cone_left
 .export _col_tiles, _col_attrs, _upload_column, _read_pad
 
 PPUCTRL = $2000
@@ -28,7 +29,7 @@ IRQ_OFF = $E000
 
 .segment "HEADER"
     .byte "NES", $1A
-    .byte 8, 16         ; 8 x 16 KB PRG, 16 x 8 KB CHR
+    .byte 8, 32         ; 8 x 16 KB PRG, 32 x 8 KB CHR
     .byte $41, $00      ; mapper 4 (MMC3), vertical mirroring
 
 .segment "ZEROPAGE"
@@ -49,6 +50,8 @@ _spr_x:       .res 2
 _spr_y:       .res 1
 _spr_tile:    .res 1
 _spr_attr:    .res 1
+_cone_steps:  .res 1
+_cone_left:   .res 1
 oam_next:     .res 1
 oam_full:     .res 1
 save_x:       .res 2
@@ -305,6 +308,50 @@ draw_parts:
     lda save_tile
     sta _spr_tile
     rts
+
+; The two edges of a guard's view: pairs of dashes, 16 pixels apart, that
+; spread as they get farther away. Draws cone_steps pairs.
+_draw_cone:
+    lda _spr_y
+    sta save_y
+    ldy #0
+@next:
+    cpy _cone_steps
+    bcs @done
+    lda save_y
+    sec
+    sbc cone_spread,y
+    sta _spr_y
+    jsr _draw8
+    lda save_y
+    clc
+    adc cone_spread,y
+    sta _spr_y
+    jsr _draw8
+    lda _cone_left
+    bne @left
+    lda _spr_x
+    clc
+    adc #16
+    sta _spr_x
+    bcc @more
+    inc _spr_x+1
+    jmp @more
+@left:
+    lda _spr_x
+    sec
+    sbc #16
+    sta _spr_x
+    bcs @more
+    dec _spr_x+1
+@more:
+    iny
+    bne @next
+@done:
+    rts
+
+cone_spread:
+    .byte 3, 5, 8, 11, 13, 16, 19, 21
 
 _end_sprites:
     lda oam_full

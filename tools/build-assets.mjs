@@ -1,7 +1,7 @@
 // Turns assets/tiles.txt and levels/*.txt into build/tiles.chr, assets.h
 // (names and sizes), assets_data.h (the data), and area_scenes.h.
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
-import { cArray, fail, lines as allLines, tile } from './art.mjs';
+import { cArray, fail, lines as allLines, songNumber, tile } from './art.mjs';
 
 const ROWS = 15, MAX_GUARDS = 8, MAX_LIGHTS = 3, MAX_JETS = 3, NO_SCENE = 255;
 const BOSSES = ['silverbell', 'bauble', 'punchline', 'walnut'];
@@ -56,7 +56,7 @@ function readArea(file) {
   for (const line of lines(`levels/${file}`)) {
     if (line.startsWith('@')) {
       const [cmd, ...args] = line.slice(1).split(/\s+/);
-      if (!['theme', 'intro', 'boss', 'outro'].includes(cmd)) bad(`can't read "${line}"`);
+      if (!['theme', 'music', 'intro', 'boss', 'outro'].includes(cmd)) bad(`can't read "${line}"`);
       scenes[cmd] = args;
     } else if (line) chunks.at(-1).push(line);
     else if (chunks.at(-1).length) chunks.push([]);
@@ -92,8 +92,9 @@ function readArea(file) {
   for (let c = cols - 16; c < cols - 1; c++) if (solid(c, br) || solid(c, br - 1) || !solid(c, br + 1)) bad('the last 16 columns need a flat, open floor');
   for (const [c] of [...found.E, ...found.L, ...found.J]) if (c >= cols - 17) bad('no guards, searchlights, or jets in the boss arena');
   const boss = BOSSES.indexOf(scenes.boss?.[0]);
-  if (boss < 0 || !scenes.boss[1] || !scenes.outro?.[0]) bad(`needs "@boss NAME scene" (${BOSSES.join(' or ')}) and "@outro scene"`);
+  if (boss < 0 || !scenes.boss[2] || !scenes.outro?.[0]) bad(`needs "@boss NAME scene defeat_scene" (${BOSSES.join(' or ')}) and "@outro scene"`);
   const theme = THEMES.indexOf(scenes.theme?.[0] ?? 'outdoors');
+  scenes.song = songNumber(scenes.music?.[0] ?? 'none', `levels/${file}`);
   if (theme < 0) bad(`@theme must be ${THEMES.join(' or ')}`);
   return { theme, jets: found.J, cols, start: found.S[0], guards: found.E, lights: found.L, boss, bossAt: [bc, br], scenes, data };
 }
@@ -145,7 +146,9 @@ ${areas.map((a, i) => `#pragma rodata-name (push, "LEVELS${a.bank}")\n${cArray(`
 `);
 const scene = (name) => name ? `SCENE_ID_${name.toUpperCase()}` : NO_SCENE;
 writeFileSync('build/area_scenes.h', `${note}#define NO_SCENE ${NO_SCENE}
-${[['intro', 0], ['boss', 1], ['outro', 0]].map(([k, n]) =>
-    `static const unsigned char area_${k}_scene[] = { ${areas.map((a) => scene(a.scenes[k]?.[n])).join(', ')} };`).join('\n')}
+${[['intro', 0], ['boss', 1], ['boss', 2, 'defeat'], ['outro', 0]].map(([k, n, as]) =>
+    `static const unsigned char area_${as ?? k}_scene[] = { ${areas.map((a) => scene(a.scenes[k]?.[n])).join(', ')} };`).join('\n')}
+static const unsigned char area_song[] = { ${areas.map((a) => a.scenes.song).join(', ')} };
+static const unsigned char boss_song[] = { ${BOSSES.map((b) => songNumber(b, 'bosses')).join(', ')} };
 `);
 console.log(`Areas: ${areas.map((a) => `${a.cols} columns, ${a.guards.length} guards`).join('; ')}. Tiles: ${next.bg}/256 background, ${next.sprite - 256}/256 sprite.`);

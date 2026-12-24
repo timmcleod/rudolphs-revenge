@@ -213,7 +213,9 @@ static void damage(void) {
     --boss_hp;
     if (boss_hp) return;
     boss_state = FALLING_DOWN;
-    wait = 90;
+    wait = 110;
+    safe = 0;
+    if (kind != SILVERBELL && kind != BAUBLE) boss_mode = kind == WALNUT ? STUNNED : POPPED;
     clear_bullets();
     boom_sound();
 }
@@ -245,6 +247,39 @@ static void touch_boss(void) {
     } else if (boss_mode != STUNNED) {
         hurt_player(boss_x);
     }
+}
+
+/* The last moments: standing, shaking, with explosions all over. */
+static void fall_down(void) {
+    static u8 n;
+
+    --wait;
+    if (fine_y < floor_y) {
+        fine_y += 32;
+        boss_y = (u8)(fine_y >> 4);
+    }
+    if (!wait) {
+        boss_state = BEATEN;
+        return;
+    }
+    if ((wait & 15) == 15) boom_sound();
+    n = wait >> 4;
+    spr_x = boss_x - cam;
+    spr_x += (u8)(n * 13) & 15;
+    spr_x -= 8;
+    spr_y = boss_y + ((u8)(n * 11) & 15);
+    spr_tile = SPR_BOOM;
+    spr_attr = (wait & 4) ? PAL_WHITE : PAL_RUDOLPH;
+    if (wait & 8) draw16();
+}
+
+/* What is left behind on the arena floor. */
+static void draw_remains(void) {
+    spr_x = boss_x - cam;
+    spr_y = (u8)(floor_y >> 4) + 15;
+    spr_tile = SPR_REMAINS_BELL + (kind << 2);
+    spr_attr = kind == BAUBLE || kind == WALNUT ? PAL_GUARD : PAL_SUIT;
+    draw16();
 }
 
 static void draw_jack(void) {
@@ -287,18 +322,16 @@ static void draw_boss(void) {
 }
 
 void update_boss(void) {
-    if (boss_state == NO_BOSS || boss_state == BEATEN) return;
+    if (boss_state == NO_BOSS) return;
     if (boss_state == FALLING_DOWN) {
-        --wait;
-        if (!wait) {
-            boss_state = BEATEN;
-            return;
-        }
-        if (fine_y < floor_y) {
-            fine_y += 32;
-            boss_y = (u8)(fine_y >> 4);
-        }
-        if (wait & 2) draw_boss();
+        fall_down();
+        if (wait & 1) ++boss_x;          /* shaking */
+        draw_boss();
+        if (wait & 1) --boss_x;
+        return;
+    }
+    if (boss_state == BEATEN) {
+        draw_remains();
         return;
     }
     if (kind == SILVERBELL) silverbell();

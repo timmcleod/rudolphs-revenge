@@ -1,0 +1,20 @@
+; Sneaking in the toy factory: machinery that never stops.
+speed 7
+voices pluck stab
+[A]
+tri e2 - e2 - - e2 - g2 - - f#2 - e2 - d#2 -
+drm k - h - t - h - k - h h t - h -
+[B]
+p2 - - - - b3 - - - - - - - a#3 - - - - - - - b3 - - - - - c4 - b3 - - -
+tri e2 - e2 - - e2 - g2 - - f#2 - e2 - d#2 -
+drm k - h - t - h - k - h h t - h -
+[C]
+p1 e4 - g4 - b4 - a#4 - a4 - g4 - f#4 - d#4 - e4 - - - - - - - g4 - f#4 - e4 - d#4 -
+p2 - - - - b3 - - - - - - - a#3 - - - - - - - b3 - - - - - c4 - b3 - - -
+tri e2 - e2 - - e2 - g2 - - f#2 - e2 - d#2 -
+drm k - h - s - h - k - h h s - h -
+[D]
+p1 c5 . . . b4 . . . a#4 . . . a4 . . . g4 . f#4 . g4 . f#4 . d#4 . . . . . . -
+tri c2 - c2 - - c2 - e2 - - d#2 - c2 - b1 -
+drm k - h - s - h - k k h - s - h h
+order A A B B C C D D

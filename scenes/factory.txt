@@ -1,4 +1,5 @@
 ; Start of level 2.
+[music codec]
 [black]
 DECEMBER 24
 03:10 HOURS

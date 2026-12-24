@@ -1,4 +1,5 @@
 ; Before the fourth mini-boss.
+[music faceoff]
 [face walnut rudolph]
 WALNUT: Halt! Colonel Walnut, Naughty List, heavy weapons. I have cracked harder things than you.
 RUDOLPH: You build missiles in a toy factory.

@@ -8,6 +8,7 @@ void wait_frame(void) {
     n = nmi_count;
     frame_ready = 1;
     while (n == nmi_count) {}
+    music_tick();
 }
 
 void hide_sprites(void) {
@@ -67,7 +68,10 @@ void set_program_bank(u8 bank) {
     BANK_DATA = bank;
 }
 
+u8 level_bank;           /* music.s puts this back after each tick */
+
 void set_level_bank(u8 bank) {
+    level_bank = bank;
     BANK_SELECT = 6;
     BANK_DATA = bank;
 }

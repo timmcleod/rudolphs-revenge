@@ -1,4 +1,4 @@
-/* State shared by the gameplay files. Shots, guards, and bosses sit in the
+/* State shared by the gameplay files. Guards and bosses sit in the
    swappable GAME bank, which is in place whenever a level is running. The
    rest is in the fixed bank, so it can be called at any time. */
 #ifndef GAME_H
@@ -39,7 +39,7 @@ u8 __fastcall__ tile_at(u16 x, int y);
 extern u16 pos_x, px;       /* 1/16 pixels, whole pixels */
 extern int pos_y, py;       /* the same; negative above the screen */
 extern int vel_x, vel_y;
-extern u8 grounded, facing, boxed, health, glow, hurt;
+extern u8 grounded, facing, boxed, health, glow, hurt, strike;
 void reset_player(void);
 void update_player(void);
 void fall_dead(void);
@@ -66,6 +66,8 @@ void clear_bullets(void);
 
 /* guards.c */
 extern u8 alert;            /* 99 when spotted, then counts down */
+void enter_box(void);
+u8 takedown(void);          /* 1 if a guard was close enough, facing away */
 void reset_guards(void);
 void hear_shot(void);
 void update_guards(void);
@@ -87,5 +89,7 @@ void hit_sound(void);
 void hurt_sound(void);
 void alert_sound(void);
 void boom_sound(void);
+void takedown_sound(void);
+void puzzled_sound(void);
 
 #endif

@@ -1,6 +1,7 @@
 ; Level 1, area 1: the perimeter. Dasher is held at the end.
 ;
-; @intro, @boss, and @outro name scenes in scenes/. @boss also names the boss.
+; @intro and @outro name scenes in scenes/, and @music a song in songs/.
+; @boss names the boss, then the scenes before the fight and after it.
 ; Chunks are placed left to right. Each lists only its bottom rows; the sky
 ; above is filled in. A full screen is 16 wide and 15 high.
 ;   . sky    # snow    = steel deck   K crate   H candy-stripe wall   W window
@@ -12,7 +13,8 @@
 ; Keep gaps to 4 tiles and steps to 3.
 
 @intro briefing
-@boss silverbell silverbell
+@music sneak
+@boss silverbell silverbell silverbell_falls
 @outro dasher
 
 ..*..........*..

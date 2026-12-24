@@ -1,4 +1,5 @@
 ; Before the third mini-boss.
+[music faceoff]
 [face punchline rudolph]
 PUNCHLINE: Knock knock.
 RUDOLPH: Open the cage.

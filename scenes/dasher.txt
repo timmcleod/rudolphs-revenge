@@ -1,4 +1,5 @@
 ; After Silverbell, Dasher is free.
+[music rescue]
 [black]
 DASHER
 RESCUED
@@ -10,6 +11,7 @@ DASHER: They took measurements. My legs, my stride, my heartbeat. What kind of k
 RUDOLPH: The kind I'm going to have a talk with. Get to the safe house. Kringle is waiting.
 DASHER: Kringle? Who's Kringle?
 
+[music codec]
 [radio kringle rudolph]
 KRINGLE: Good work. My people have Dasher now. He's in excellent condition.
 RUDOLPH: He said they measured him.

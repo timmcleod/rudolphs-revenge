@@ -1,4 +1,5 @@
 ; Before the second mini-boss.
+[music faceoff]
 [face bauble rudolph]
 BAUBLE: Careful where you step! I decorated.
 RUDOLPH: You're wearing a bomb suit to a rescue.

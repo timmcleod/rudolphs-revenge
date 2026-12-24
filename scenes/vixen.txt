@@ -1,4 +1,5 @@
 ; After Colonel Walnut, Vixen is free. Then the sniper. End of level 2.
+[music rescue]
 [black]
 VIXEN
 RESCUED
@@ -8,6 +9,7 @@ VIXEN: Took you long enough.
 RUDOLPH: Traffic.
 VIXEN: Listen. The Colonel took his orders by radio. I know that voice. I've known it my whole life. It's...
 
+[music faceoff]
 [radio tinsel voice]
 TINSEL: I have the shot.
 VOICE: Just the eye. Do not damage the nose. We need the nose.
@@ -17,6 +19,7 @@ VIXEN: Rudolph. Why is there a red light on your face?
 RUDOLPH: It's my nose.
 VIXEN: No. The other one.
 
+[music none]
 [radio tinsel scope]
 TINSEL: Merry Christmas.
 
@@ -29,6 +32,7 @@ RUDOLPH!
 
 Stay with me!
 
+[music elegy]
 [black]
 DECEMBER 24
 09:42 HOURS
@@ -41,6 +45,7 @@ RUDOLPH: That sniper had my whole head in the scope, and took one eye. Why?
 VIXEN: Maybe somebody wants the rest of you.
 RUDOLPH: Light me another candy cane.
 
+[music codec]
 [radio kringle rudolph_patch]
 KRINGLE: Rudolph! Thank goodness. I heard you took one in the eye.
 RUDOLPH: ...I never told you where I was hit.
