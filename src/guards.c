@@ -198,7 +198,7 @@ u8 takedown(void) {
         guard_timer[i] = 60;
         guard_bang[i] = 0;
         facing = guard_right[i] ? 0 : FLIP_X;
-        if (health < MAX_HEALTH) ++health;   /* the reward for patience */
+        heal();                  /* the reward for patience */
         takedown_sound();
         return 1;
     }

@@ -64,6 +64,7 @@ class Game {
       y: this.at('guard_y', i), right: this.at('guard_right', i) };
   }
   light(i) { return { x: this.at('light_x', i * 2) | this.at('light_x', i * 2 + 1) << 8, y: this.at('light_rows', this.byte('area') * MAX_LIGHTS + i) * 16 }; }
+  get hearts() { return this.byte('health') / 2; }
   get song() { return SONGS[this.byte('music_song')]; }
   // Put Rudolph somewhere, standing still.
   place(x, y) {
@@ -297,9 +298,9 @@ const tests = {
     for (let n = 0; n < g.guards; n++) g.poke('guard_state', 0, n);
     while ((g.byte('frame') & 127) !== 64) g.run(1);
     g.place(x, y); g.run(50);
-    assert.equal(g.byte('health'), 3);
+    assert.equal(g.hearts, 5);
     g.run(60); g.shot('steam');
-    assert.equal(g.byte('health'), 2);
+    assert.equal(g.hearts, 4);
   },
   'briefing shows every word of the script, in order, then starts the level'() {
     const g = new Game({ scene: true });
@@ -392,21 +393,21 @@ const tests = {
     for (let f = 0; f < 40; f++) { g.run(1); bounced ||= g.word('vel_y') < 0; }
     assert.equal(g.guard(0).state, 0);
     assert.ok(bounced);
-    assert.equal(g.byte('health'), 3);
+    assert.equal(g.hearts, 3);
     assert.equal(g.byte('alert'), 0);
   },
   'touching a guard hurts once per flash, and three hits restart'() {
     const g = new Game();
     const touch = () => { g.hoverNear(() => g.guard(0).x + 8); g.poke('guard_right', 0); g.place(g.guard(0).x - 4, g.guard(0).y); g.run(2); };
     touch();
-    assert.equal(g.byte('health'), 2);
+    assert.equal(g.hearts, 2);
     g.poke('guard_right', 0); g.place(g.guard(0).x - 4, g.guard(0).y); g.run(2);
-    assert.equal(g.byte('health'), 2, 'safe while flashing');
-    for (const left of [1, 0]) { touch(); assert.equal(g.byte('health'), left); }
+    assert.equal(g.hearts, 2, 'safe while flashing');
+    for (const left of [1, 0]) { touch(); assert.equal(g.hearts, left); }
     assert.equal(g.byte('deaths'), 1);
     g.run(90);
     assert.equal(g.byte('state'), 0);
-    assert.equal(g.byte('health'), 3);
+    assert.equal(g.hearts, 3);
     assert.ok(g.word('px') < 100);
     g.checkScreen();
   },
@@ -476,7 +477,7 @@ const tests = {
   },
   'sneaking up behind a guard and pressing B is a silent takedown'() {
     const g = besideGuard(0, 0, 80);
-    g.poke('health', 2);
+    g.poke('health', 4);
     g.poke('guard_right', 0);
     g.place(g.guard(0).x + 60, g.guard(0).y);
     let steps = 0;
@@ -487,7 +488,7 @@ const tests = {
     assert.equal(g.guard(0).state, 0);
     assert.equal(g.byte('alert'), 0);
     assert.equal(g.byte('glow'), 96, 'no beam was fired');
-    assert.equal(g.byte('health'), 3, 'wins back a heart');
+    assert.equal(g.hearts, 3, 'wins back a heart');
   },
   'from the front, B is just a beam'() {
     const g = besideGuard(0, 0, -24);
@@ -513,7 +514,7 @@ const tests = {
     }
     assert.deepEqual(moods, [0, 1, 2, 3]);
     assert.equal(g.guard(1).right, 1, 'back turned');
-    assert.equal(g.byte('health'), 3);
+    assert.equal(g.hearts, 3);
     // Strike straight out of the box.
     g.run(10); g.hold(DOWN, B); g.run(3); g.hold(); g.run(80);
     assert.equal(g.guard(1).state, 0);
@@ -553,8 +554,9 @@ const tests = {
     for (let n = 0; n < fights; n++) {
       const lag = 15 + n % 6, spam = n % 2, past = [];
       const g = new Game({ area: 2 });
-      for (let f = 0; f < 3000 && !g.byte('in_scene'); f++) { g.poke('health', 3); g.place(g.word16('cam_max') + 120, 192); g.run(1); }
+      for (let f = 0; f < 3000 && !g.byte('in_scene'); f++) { g.poke('health', 6); g.place(g.word16('cam_max') + 120, 192); g.run(1); }
       g.run(20); g.skipScene(); g.run(10 + Math.floor(random() * 40));
+      g.poke('health', 6); // three hearts, to judge the fight and not the extra ones
       const lo = g.word16('cam_max') + 12;
       let flee = 0, jump = 0;
       for (let f = 0; f < 60 * 120 && g.byte('boss_state') === 1 && !g.byte('state'); f++) {
@@ -571,26 +573,69 @@ const tests = {
         if ((open || spam) && faces && !g.held.has(B) && random() < 0.2) buttons.push(B);
         g.hold(...buttons); g.run(1);
       }
-      if (g.byte('boss_state') === 2) { wins++; left.push(g.byte('health')); }
+      if (g.byte('boss_state') === 2) { wins++; left.push(g.hearts); }
     }
     console.log(`    won ${wins} of ${fights} fights with slow reactions, with ${left.join(' ')} health left`);
     assert.ok(wins >= fights * 0.8, `won only ${wins} of ${fights}`);
   },
+  ...Object.fromEntries([
+    // Where to stand on each platform of the climb: [column, row].
+    ['level 1', 1, 48, [[53, 10], [59, 8], [52, 6], [46.5, 5], [41, 7], [36, 7]]],
+    ['level 2', 3, 32, [[37, 10], [42, 9], [49, 7], [54.5, 4], [59.5, 2]]],
+  ].map(([name, area, from, climb]) => [`the body armor in ${name} can be reached on hoof, and halves damage`, () => {
+    const g = new Game({ area });
+    g.hoverNear(() => from * 16); g.place(from * 16, 192); g.run(20);
+    const start = 3 + area;
+    assert.equal(g.byte('armor'), 0);
+    for (const [col, row] of climb) {
+      const goal = col * 16;
+      let f = 0;
+      while (!g.byte('armor') && !(g.byte('grounded') && g.word('py') === row * 16 && Math.abs(g.word('px') - goal) < 12)) {
+        assert.ok(++f < 400 && g.byte('state') === 0, `can't get to column ${col}, row ${row}; at ${g.word('px') / 16}, ${g.word('py') / 16}`);
+        for (let i = 0; i < g.guards; i++) g.poke('guard_state', 0, i);
+        g.poke('alert', 0);
+        const x = g.word('px'), y = g.word('py'), v = g.word('vel_x') / 16, dx = goal - x, dir = dx > 0 ? RIGHT : LEFT, buttons = [];
+        const ground = g.byte('grounded'), foot = dir === RIGHT ? x + 13 + 4 : x + 2 - 4;
+        // Let go early enough to stop on the spot.
+        if (Math.abs(dx) > v * v * 4 + 2 || Math.sign(v) !== Math.sign(dx)) buttons.push(dir);
+        if (ground ? !g.held.has(A) && !g.solid(foot >> 4, (y >> 4) + 1) : g.held.has(A) && g.word('vel_y') < 0) buttons.push(A);
+        g.hold(...buttons); g.run(1);
+        if (f % 60 === 0) g.checkScreen();
+      }
+      g.shot(`climb${area}-${col}`);
+    }
+    assert.equal(g.byte('armor'), 1);
+    g.hold(); g.run(20); g.shot(`armor${area}`);
+    // It stays on after dying, and is not there to collect again.
+    g.poke('health', 1); g.place(g.word('px'), 235); g.run(100);
+    assert.equal(g.byte('state'), 0);
+    assert.equal(g.byte('armor'), 1);
+    assert.equal(g.hearts, start);
+    // Whole hearts go first, then the armored one in two halves.
+    g.hoverNear(() => g.guard(0).x);
+    const left = [];
+    while (g.byte('state') === 0) {
+      if (left.at(-1) !== g.hearts) left.push(g.hearts);
+      if (g.hearts === 0.5 && !g.took) { g.took = 1; g.poke('hurt', 60); g.run(3); g.shot(`half${area}`); }
+      g.poke('hurt', 0); g.place(g.guard(0).x, g.guard(0).y); g.run(1);
+    }
+    assert.deepEqual(left, [...Array.from({ length: start }, (_, i) => start - i), 0.5]);
+  }])),
   'dying at a boss restarts at the boss, without the scene'() {
     const g = new Game();
     g.place(g.word16('cam_max') + 100, 192);
-    for (let f = 0; f < 3000 && !g.byte('in_scene'); f++) { g.poke('health', 3); g.place(g.word16('cam_max') + 120, 192); g.run(1); }
+    for (let f = 0; f < 3000 && !g.byte('in_scene'); f++) { g.poke('health', 6); g.place(g.word16('cam_max') + 120, 192); g.run(1); }
     assert.equal(g.byte('in_scene'), 1);
     g.run(20); g.skipScene(); g.run(20);
     assert.equal(g.byte('boss_state'), 1);
     g.checkScreen(); g.shot('boss');
-    g.poke('health', 1); g.place(g.word('boss_x'), g.byte('boss_y') + 16); g.run(2);
+    g.poke('health', 2); g.place(g.word('boss_x'), g.byte('boss_y') + 16); g.run(2);
     assert.equal(g.byte('deaths'), 1);
     g.run(100);
     assert.equal(g.byte('in_scene'), 0);
     assert.equal(g.byte('boss_state'), 1);
     assert.equal(g.byte('boss_hp'), define8('BOSS_HP'));
-    assert.equal(g.byte('health'), 3);
+    assert.equal(g.hearts, 3);
     assert.ok(g.word('px') > g.word16('cam_max'));
   },
 };
@@ -611,15 +656,15 @@ for (let area = 0; area < AREAS; area++) tests[`area ${area + 1} (${levelFiles[a
     step(() => g.runRight(true));
     if (frames % 150 === 0) g.shot(`area${area}-${frames}`);
   }
-  const reached = frames, health = g.byte('health');
+  const reached = frames, health = g.hearts;
   watchScene(g, sceneFor(area, 'boss'));
   g.run(20);
   assert.equal(g.song, directive(area, 'boss')[0], 'boss has a theme');
   while (g.byte('boss_state') === 1) {
     assert.ok(g.byte('deaths') < 12 && frames < 60000, `boss won: ${g.byte('boss_hp')} health left after ${g.byte('deaths')} tries`);
-    const hp = g.byte('health'), was = { mode: g.byte('boss_mode'), x: g.word('px'), bx: g.word('boss_x'), y: g.word('py'), b: g.bullets() };
+    const hp = g.hearts, was = { mode: g.byte('boss_mode'), x: g.word('px'), bx: g.word('boss_x'), y: g.word('py'), b: g.bullets() };
     step(() => g.fightBoss());
-    if (process.env.TRACE && g.byte('health') < hp) console.log('hit', g.byte('boss_hp'), JSON.stringify(was));
+    if (process.env.TRACE && g.hearts < hp) console.log('hit', g.byte('boss_hp'), JSON.stringify(was));
     if (++boss % 100 === 0 && boss < 900) g.shot(`fight${area}-${boss}`);
   }
   bossDeaths = g.byte('deaths');
@@ -628,6 +673,7 @@ for (let area = 0; area < AREAS; area++) tests[`area ${area + 1} (${levelFiles[a
   g.shot(`fall${area}`);
   watchScene(g, sceneFor(area, 'defeat'));
   g.run(30);
+  assert.equal(g.byte('max_health') / 2, 4 + area, 'a new heart');
   assert.equal(g.byte('boss_state'), 3);
   g.checkScreen(); g.shot(`remains${area}`);
   for (let f = 0; f < 600 && g.byte('state') !== 2; f++) step(() => { g.hold(...(g.byte('boss_state') === 3 ? [RIGHT] : [])); g.run(1); });
@@ -641,7 +687,7 @@ for (let area = 0; area < AREAS; area++) tests[`area ${area + 1} (${levelFiles[a
     if (sceneFor(area + 1, 'intro')) watchScene(g, sceneFor(area + 1, 'intro'));
     else { assert.equal(g.byte('state'), 0); g.checkScreen(); }
   }
-  console.log(`    ${(reached / 60).toFixed(0)}s to the boss with ${health} of 3 health; beat the boss on try ${bossDeaths + 1}, ${(boss / 60).toFixed(0)}s of fighting; ${late} slow frames of ${frames}`);
+  console.log(`    ${(reached / 60).toFixed(0)}s to the boss with ${health} of ${3 + area} hearts; beat the boss on try ${bossDeaths + 1}, ${(boss / 60).toFixed(0)}s of fighting; ${late} slow frames of ${frames}`);
   assert.ok(late === 0, `${late} slow frames near columns ${[...new Set(lateAt.map((v) => v >> 4))].join(' ')}`);
 };
 

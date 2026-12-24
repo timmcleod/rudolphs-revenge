@@ -80,3 +80,12 @@ void clang_sound(void) {
     PULSE2[2] = 0x2F;
     PULSE2[3] = 0x08;
 }
+
+/* A new heart, or body armor. */
+void prize_sound(void) {
+    sfx_lock[0] = 40;
+    PULSE1[0] = 0x8A;
+    PULSE1[1] = 0xBB;    /* slow sweep upward */
+    PULSE1[2] = 0xA0;
+    PULSE1[3] = 0x19;
+}

@@ -10,16 +10,14 @@ u8 at_boss;              /* reached the boss: restart from there */
 static u8 mourned;       /* the boss's last words have been said */
 
 static void draw_hud(void) {
-    static u8 i, n, need;
+    static u8 i, n, need, y;
 
+    y = draw_hearts();
+    spr_y = y;
     spr_attr = PAL_RUDOLPH;
     spr_x = 16;
     need = GLOW_SHOT;
     for (i = 0; i < 3; ++i) {
-        spr_y = 15;
-        spr_tile = i < health ? SPR_HEART : SPR_NOHEART;
-        draw8();
-        spr_y = 26;
         spr_tile = glow >= need ? SPR_GLOW : SPR_NOGLOW;
         draw8();
         spr_x += 10;
@@ -45,7 +43,7 @@ static void draw_hud(void) {
             spr_x += 9;
         }
     } else if (alert) {
-        spr_y = 39;
+        spr_y = y + 13;
         spr_x = 16;
         spr_attr = PAL_WHITE;
         spr_tile = alert > HUNT_ABOVE ? SPR_ALERT : SPR_EVADE;
@@ -97,6 +95,7 @@ static void bury_boss(void) {
     reset_shots();
     boxed = strike = 0;
     show_level();
+    add_heart();
     pad = 0xFF;
 }
 
@@ -161,6 +160,7 @@ static void play_area(void) {
         choose_song();
         draw_hud();
         draw_player();
+        update_armor();
         update_shots();
         update_bullets();
         update_boss();
@@ -176,6 +176,7 @@ void main(void) {
 
     for (;;) {
         area = title_screen(AREA_COUNT / 2) << 1;
+        if (!area) new_game();
         for (; area < AREA_COUNT; ++area) {
             if (area_intro_scene[area] != NO_SCENE) play_scene(area_intro_scene[area]);
             play_area();

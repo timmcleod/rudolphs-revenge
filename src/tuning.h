@@ -16,7 +16,10 @@
 #define COYOTE_FRAMES  6  /* can still jump this long after leaving a ledge */
 #define BUFFER_FRAMES  6  /* a jump pressed this early still counts on landing */
 
-#define MAX_HEALTH     3
+/* Health is counted in half hearts. A hit costs a whole heart, or half of one
+   that body armor covers. Beating a boss adds a heart. */
+#define HEART          2
+#define START_HEARTS   3
 #define HURT_FRAMES   90  /* flashing and safe after a hit */
 #define HURT_SPEED    30  /* knocked back this fast */
 #define HURT_HOP      40

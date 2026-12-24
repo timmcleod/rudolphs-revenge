@@ -8,6 +8,7 @@
 ;   * star   T tree    f fence   l lamp   d dish   X girder   ~ water
 ;   S start  E guard   L searchlight, sweeping 3 tiles each way
 ;   B boss   C and c   cage top and bottom
+;   A body armor: one per level, in either area, somewhere hard to reach
 ; The last 16 columns are the boss arena, and need a flat floor.
 ; Rudolph can jump 4 tiles up. Leave 3 or more tiles of ground after a drop.
 ; Keep gaps to 4 tiles and steps to 3.

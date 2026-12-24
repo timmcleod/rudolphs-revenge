@@ -28,7 +28,7 @@ void reset_player(void) {
     pos_y = py << 4;
     vel_x = vel_y = 0;
     grounded = coyote = buffer = facing = anim = boxed = hurt = strike = 0;
-    health = MAX_HEALTH;
+    fill_health();
     glow = GLOW_MAX;
 }
 
@@ -177,7 +177,7 @@ void fall_dead(void) {
 void hurt_player(u16 from_x) {
     if (hurt || strike || state != PLAYING) return;
     hurt_sound();
-    --health;
+    lose_health();
     vel_y = -HURT_HOP;
     grounded = coyote = boxed = 0;
     if (!health) {

@@ -47,6 +47,16 @@ void draw_player(void);
 void hurt_player(u16 from_x);
 void bounce_player(void);
 
+/* health.c. Body armor covers the first hearts, which are the last to go. */
+extern u8 max_health, armor;
+void new_game(void);
+void fill_health(void);     /* at the start of an area */
+void add_heart(void);       /* for beating a boss */
+void heal(void);
+void lose_health(void);
+u8 draw_hearts(void);       /* returns the y of the next line */
+void update_armor(void);    /* the piece lying in the level */
+
 /* shots.c */
 #define MAX_SHOTS  2
 #define MAX_BULLETS 6
@@ -92,5 +102,6 @@ void boom_sound(void);
 void takedown_sound(void);
 void puzzled_sound(void);
 void clang_sound(void);
+void prize_sound(void);
 
 #endif

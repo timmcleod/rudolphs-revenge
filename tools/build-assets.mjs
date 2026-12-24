@@ -47,7 +47,7 @@ if (metaIndex.cagebottom !== metaPalette.length - 1 || metaIndex.cagetop !== met
 // --- Levels ---
 const legend = {
   '.': 'sky', '#': 'snow', '=': 'deck', K: 'crate', H: 'hazard', W: 'window', '*': 'star', T: 'tree', f: 'fence',
-  l: 'lamp', d: 'dish', X: 'brace', '~': 'water', C: 'cagetop', c: 'cagebottom', S: 'sky', E: 'sky', L: 'sky', B: 'sky',
+  l: 'lamp', d: 'dish', X: 'brace', '~': 'water', C: 'cagetop', c: 'cagebottom', S: 'sky', E: 'sky', L: 'sky', B: 'sky', A: 'sky',
   '>': 'beltright', '<': 'beltleft', P: 'pipe', G: 'gear', R: 'rocket', J: 'valve',
 };
 function readArea(file) {
@@ -71,13 +71,13 @@ function readArea(file) {
   const cols = grid[0].length;
   if (cols % 2 || cols < 48 || cols > 230) bad(`${cols} columns wide; need an even 48-230`);
   const solid = (c, r) => metaSolid[metaIndex[legend[grid[r]?.[c]] ?? bad(`unknown character "${grid[r]?.[c]}"`)]];
-  const found = { S: [], E: [], L: [], J: [], B: [], C: [] }, data = [];
+  const found = { S: [], E: [], L: [], J: [], B: [], C: [], A: [] }, data = [];
   for (let c = 0; c < cols; c++) {
     for (let r = 0; r < ROWS; r++) {
       const ch = grid[r][c];
       let name = legend[ch] ?? bad(`unknown character "${ch}"`);
       found[ch]?.push([c, r]);
-      if ('ELJB'.includes(ch) && !solid(c, r + 1)) bad(`"${ch}" at column ${c + 1} has no floor under it`);
+      if ('ELJBA'.includes(ch) && !solid(c, r + 1)) bad(`"${ch}" at column ${c + 1} has no floor under it`);
       if (ch === '#' && r && grid[r - 1][c] === '#') name = 'dirt';
       data.push(metaIndex[name]);
     }
@@ -90,17 +90,18 @@ function readArea(file) {
   const [bc, br] = found.B[0];
   if (bc < cols - 15 || bc > cols - 4) bad('the boss (B) must be inside the last 16 columns, away from the cage');
   for (let c = cols - 16; c < cols - 1; c++) if (solid(c, br) || solid(c, br - 1) || !solid(c, br + 1)) bad('the last 16 columns need a flat, open floor');
-  for (const [c] of [...found.E, ...found.L, ...found.J]) if (c >= cols - 17) bad('no guards, searchlights, or jets in the boss arena');
+  for (const [c] of [...found.E, ...found.L, ...found.J, ...found.A]) if (c >= cols - 17) bad('no guards, searchlights, jets, or armor in the boss arena');
   const boss = BOSSES.indexOf(scenes.boss?.[0]);
   if (boss < 0 || !scenes.boss[2] || !scenes.outro?.[0]) bad(`needs "@boss NAME scene defeat_scene" (${BOSSES.join(' or ')}) and "@outro scene"`);
   const theme = THEMES.indexOf(scenes.theme?.[0] ?? 'outdoors');
   scenes.song = songNumber(scenes.music?.[0] ?? 'none', `levels/${file}`);
   if (theme < 0) bad(`@theme must be ${THEMES.join(' or ')}`);
-  return { theme, jets: found.J, cols, start: found.S[0], guards: found.E, lights: found.L, boss, bossAt: [bc, br], scenes, data };
+  return { theme, jets: found.J, armor: found.A, cols, start: found.S[0], guards: found.E, lights: found.L, boss, bossAt: [bc, br], scenes, data };
 }
 const files = readdirSync('levels').filter((f) => f.endsWith('.txt')).sort();
 const areas = files.map(readArea);
 if (areas.length % 2) fail('levels are made of two areas each');
+for (let i = 0; i < areas.length; i += 2) if (areas[i].armor.length + areas[i + 1].armor.length !== 1) fail(`${files[i]} and ${files[i + 1]}: need exactly one piece of body armor (A) between them`);
 let bank = 0, used = 0;
 for (const a of areas) {
   if (used + a.data.length > 8192) { bank++; used = 0; }
@@ -121,6 +122,8 @@ const arrays = {
   jet_cols: areas.flatMap((a) => padded(a.jets, MAX_JETS, 0)),
   jet_rows: areas.flatMap((a) => padded(a.jets, MAX_JETS, 1)),
   area_jets: areas.map((a) => a.jets.length),
+  armor_cols: areas.map((a) => a.armor[0]?.[0] ?? 0),   // 0 for none
+  armor_rows: areas.map((a) => a.armor[0]?.[1] ?? 0),
   area_theme: areas.map((a) => a.theme),
   area_bank: areas.map((a) => a.bank),
 };
