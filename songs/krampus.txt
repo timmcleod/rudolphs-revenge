@@ -1,19 +1,19 @@
-; Krampus: six hundred years of dragging chains.
-speed 6
-voices stab stab
+; Krampus: a runaway circus, one wheel off and picking up speed.
+speed 4
+voices lead stab
 [A]
-p1 c4 - c4 - f#4 - - - c4 - c4 - g4 - f#4 -
-p2 g3 - g3 - c4 - - - g3 - g3 - d#4 - c4 -
-tri c1 - c1 - f#1 - - - c1 - c1 - g1 - f#1 -
-drm k - k - s - h h k - k - s - o -
+p1 c5 . b4 c5 d#5 . d5 d#5 g5 . f#5 g5 c6 . g5 . g#5 . g5 g#5 b5 . g#5 . g5 . . . - - g4 b4
+p2 - - g4 - - - g4 - - - g4 - - - g4 - - - f4 - - - f4 - - - d4 - - - d4 -
+tri c2 - - - g1 - - - c2 - - - g1 - - - f1 - - - g1 - - - c2 - - - g1 - - -
+drm k - s - k - s - k - s - k s s -
 [B]
-p1 c5 . b4 - a#4 . a4 - g#4 . g4 - f#4 . d#4 -
-p2 g4 . g4 - f#4 . f#4 - d#4 . d#4 - c4 . a3 -
-tri c1 c1 c2 c1 c1 c1 c2 c1 g#1 g#1 g#2 g#1 f#1 f#1 f#2 f#1
-drm k h s h k h s h k h s h k s s s
+p1 c6 . b5 . a#5 . a5 . g#5 . g5 . f#5 . f5 . e5 f5 e5 f5 g5 . e5 . c5 . . . - - g4 b4
+p2 - - d#4 - - - d#4 - - - d4 - - - d4 - - - c4 - - - c4 - - - d#4 - - - d4 -
+tri c2 - - - g1 - - - g#1 - - - d#1 - - - g1 - - - g1 - - - c2 - - - g1 - - -
+drm k - s - k - s - k - s - k s s -
 [C]
-p1 d#5 . . d5 c5 . g4 . g#4 . . c5 b4 . g4 .
-p2 g4 . . g4 d#4 . d#4 . d#4 . . d#4 d4 . d4 .
-tri c2 - c2 - c2 - a#1 - g#1 - g#1 - g1 - g1 -
-drm k k s h k k s h k k s h s s s s
-order A A B A A B C C
+p1 g5 - g5 - g5 f#5 g5 - d#5 - d#5 - d#5 d5 d#5 - c5 c#5 d5 d#5 e5 f5 f#5 g5 g#5 a5 a#5 b5 c6 - c6 -
+p2 d#4 - d#4 - d#4 - d#4 - c4 - c4 - c4 - c4 - d4 - d4 - d4 - d4 - f4 - f4 - g4 - g4 -
+tri c2 - c2 - c2 - c2 - g#1 - g#1 - g#1 - g#1 - g1 - g1 - g1 - g1 - g1 - g1 - c2 - c2 -
+drm k h s h k h s h k h s h s s s o
+order A B A B C A B C C

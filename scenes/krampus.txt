@@ -1,8 +1,10 @@
 ; Before the eighth boss.
 [music faceoff]
 [face krampus rudolph_patch]
-KRAMPUS: Bells, bombs, box, nut, coal, ears, eyes. You went through my whole list. You even checked it twice.
-RUDOLPH: One name left.
-KRAMPUS: Six hundred years I carried the chain so that he could carry the sack. Somebody had to be the monster, or nobody would believe in the saint.
-RUDOLPH: You're tired.
-KRAMPUS: I am. He says that you're what comes next. Show me. When I hit the ground, reindeer, don't be standing on it.
+KRAMPUS: AH HA HA HA! He's here! He's HERE! Places, everyone! Oh. Right. You beat up everyone.
+RUDOLPH: You're Krampus?
+KRAMPUS: THE Krampus! Commander of the Naughty List! Three hundred and sixty-four days a year I plan ONE night of mayhem, and you came in PERSON!
+RUDOLPH: Where's Blitzen?
+KRAMPUS: In the cage with the bow on it. I put the bow on it! Do you like the bow? Nobody ever mentions the bow!
+RUDOLPH: It's a nice bow.
+KRAMPUS: THANK you! Now, I'm going to jump up and down until the floor falls apart. Then I run into a wall! I've rehearsed it for WEEKS!

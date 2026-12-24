@@ -1,14 +1,15 @@
-; Krampus's last words.
+; Krampus's big finish.
 [music elegy]
 [face krampus_fallen rudolph_patch]
-KRAMPUS: Good. Good. Now I can put the chain down.
-RUDOLPH: Tell me what I'm walking into.
-KRAMPUS: A Christmas present. He's been wrapping it for years, and it has your face.
-RUDOLPH: And him?
-KRAMPUS: On the roof. He was good, once. That's the worst thing I know about him.
+KRAMPUS: Hee hee. Ow. Hee. Did you see the part where I hit the wall?
+RUDOLPH: Twice.
+KRAMPUS: Best night of my LIFE. Nobody ever stays for the whole show.
+RUDOLPH: What's waiting for me up there?
+KRAMPUS: Ooh, no spoilers! But it's a present, it's got your face on it, and I told him the wiring was terrible.
+RUDOLPH: You're out of your mind.
+KRAMPUS: Completely! Merry Christmas! Somebody get the curtain!
 
 [black]
 KRAMPUS
 
-The Naughty List
-is closed.
+Exit, laughing.
