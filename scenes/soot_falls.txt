@@ -1,0 +1,14 @@
+; Soot's last words.
+[music elegy]
+[face soot_fallen rudolph_patch]
+SOOT: Heh. My lamp's going out. Funny. I was never scared of the dark before.
+RUDOLPH: I'll leave mine on.
+SOOT: You know why I gave out the coal? Everybody thinks it's a punishment. It's fuel. Those were the houses with no heat.
+RUDOLPH: ...I never knew that.
+SOOT: Nobody ever asked. Leave the light on till I'm gone, would you?
+
+[black]
+SOOT
+
+He kept
+the bad kids warm.

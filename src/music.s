@@ -32,6 +32,7 @@ left:        .res 4         ; steps left of the current note
 age:         .res 4         ; frames since it started
 last_hi:     .res 4         ; last high period written; rewriting it clicks
 low:         .res 1
+line_start:  .res 8         ; where each channel's line began
 
 .segment "RODATA"
 ; Volume over time, one entry per 2 frames, holding the last.
@@ -197,6 +198,7 @@ next_step:
     ldy #7
 :   lda (ptr),y
     sta streams,y
+    sta line_start,y
     dey
     bpl :-
     lda #0
@@ -213,7 +215,14 @@ next_step:
     asl a
     tax
     lda (streams,x)
-    pha
+    cmp #$FF                ; the line is short: play it again
+    bne :+
+    lda line_start,x
+    sta streams,x
+    lda line_start+1,x
+    sta streams+1,x
+    lda (streams,x)
+:   pha
     jsr advance
     lda (streams,x)
     pha

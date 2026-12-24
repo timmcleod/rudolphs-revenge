@@ -32,6 +32,7 @@
 /* Stealth. Distances are in pixels. */
 #define SIGHT         96  /* how far a calm guard sees; the dashes show it */
 #define SIGHT_ALERT  128  /* at most 128 */
+#define SIGHT_DARK   128  /* a red nose carries a long way in the dark */
 #define REACH         30  /* how close to sneak up for a takedown */
 #define STRIKE_FRAMES 16
 #define STARE_FRAMES  80  /* how long a guard puzzles over the gift box */
@@ -43,6 +44,8 @@
 #define CORK_SPEED     2
 
 #define BELT_SPEED    14  /* conveyor belts, in 1/16 pixel per frame */
+
+#define PATCH_AREA     4  /* Rudolph wears the eye patch from here on */
 
 #define BOSS_HP        8
 

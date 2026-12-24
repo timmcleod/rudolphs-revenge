@@ -1,0 +1,29 @@
+; After the robot blows up. Rudolph has walked over to Santa.
+[music elegy]
+[face santa_dying rudolph_gun]
+SANTA: Ha. Nine years. Nine billion cookies' worth of parts. And a loose wire.
+RUDOLPH: Don't move.
+SANTA: Is that a candy cane? I gave you that. Your first Christmas on the team.
+RUDOLPH: I remember.
+SANTA: Then you know it's loaded. Go on, soldier. Pass the test.
+RUDOLPH: ...
+SANTA: Do it, Rudolph!
+
+[music none]
+[black]
+His hoof is shaking.
+
+[music rescue]
+[face santa_dying rudolph_gun]
+RUDOLPH: When everyone laughed at me, you were the one who asked for my help. You said I was bright.
+SANTA: You were.
+RUDOLPH: I can't do it. I don't have it in me.
+SANTA: Then you're not the perfect soldier.
+RUDOLPH: No. I guess I failed.
+
+[black]
+He lowers the candy cane,
+and turns to go.
+
+[face santa_dying rudolph_patch]
+RUDOLPH: Find someone else to guide your sleigh tonight.

@@ -1,0 +1,14 @@
+; Robot Rudolph: the biggest entrance in the game. Enjoy it while it lasts.
+speed 5
+voices lead stab
+[A]
+p1 d4 . . . a4 . . . g#4 . . . . . . . d4 . . . a#4 . . . a4 . . . . . . -
+p2 d4 d4 - d4 d4 - d4 d4
+tri d1 d1 d2 d1 d1 d2 d1 d1 d1 d1 d2 d1 d1 d2 d1 d1 a#1 a#1 a#2 a#1 a#1 a#2 a#1 a#1 a1 a1 a2 a1 a1 a2 a1 a1
+drm o h s h k k s h k h s h k k s s
+[B]
+p1 d5 . . . f5 . . . e5 . . d5 c#5 . . . d5 . . . a5 . . . g#5 . . . a5 . . -
+p2 f4 f4 - f4 f4 - f4 f4 g4 g4 - g4 e4 - e4 e4 f4 f4 - f4 f4 - f4 f4 e4 e4 - e4 c#4 - c#4 c#4
+tri d1 d1 d2 d1 d1 d2 d1 d1 a#1 a#1 a#2 a#1 a1 a1 a2 a1 d1 d1 d2 d1 d1 d2 d1 d1 e1 e1 e2 e1 a1 a1 a2 a1
+drm o h s h k k s h k h s h k k s s
+order A B

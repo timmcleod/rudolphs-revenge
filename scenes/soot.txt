@@ -1,0 +1,10 @@
+; Before the fifth boss.
+[music faceoff]
+[face soot rudolph_patch]
+SOOT: Turn that light down. You'll wake the mountain.
+RUDOLPH: You must be Soot.
+SOOT: Forty winters I've dug down here. Every lump of coal in every bad kid's stocking came through these hands.
+RUDOLPH: Where does the tunnel go?
+SOOT: Down to the vats. He had us dig room for thousands of you.
+RUDOLPH: Who did?
+SOOT: Watch my lamp, reindeer. When it goes out, I'm already moving.

@@ -76,7 +76,7 @@ static void move_x(void) {
 
     /* No running away from a boss. */
     limit = cam_max + 8;
-    if (boss_state == FIGHTING && px < limit) {
+    if (boss_state != NO_BOSS && px < limit) {
         px = limit;
         pos_x = px << 4;
         vel_x = 0;
@@ -209,7 +209,7 @@ void draw_player(void) {
     }
     if (y >= 8) {
         spr_y = y - 8;
-        spr_tile = SPR_HEAD;
+        spr_tile = area >= PATCH_AREA ? SPR_HEADPATCH : SPR_HEAD;
         spr_attr = facing;   /* palette 0 */
         draw16();
     }

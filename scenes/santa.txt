@@ -1,0 +1,16 @@
+; On the roof.
+[music none]
+[radio kringle rudolph_patch]
+KRINGLE: Rudolph. You made it. Turn around.
+
+[music faceoff]
+[face santa rudolph_patch]
+SANTA: Ho. Ho. Ho.
+RUDOLPH: Santa. You're not tied up.
+SANTA: No.
+RUDOLPH: And you're not missing. You're Kringle.
+SANTA: Kringle. Nicholas. Father Christmas. I've had a lot of code names.
+RUDOLPH: You kidnapped your own team.
+SANTA: I'm retiring them. This is the new fleet. No oats, no sick days, no conscience. It flies through anything, and it never asks me why.
+RUDOLPH: I'm asking you why.
+SANTA: Get past the two of us, and I'll tell you.

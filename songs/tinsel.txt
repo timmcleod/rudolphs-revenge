@@ -1,0 +1,18 @@
+; Tinsel: a held breath, a heartbeat, and a ticking scope.
+speed 5
+voices lead pluck
+[A]
+p2 f#5 - - - f#5 - - - f#5 - - - f#5 - - -
+tri f#1 - f#1 - - - - - f#1 - f#1 - - - - -
+drm k - k - - - h - k - k - - - h -
+[B]
+p1 f#4 . . . . . . . a4 . . . g#4 . . . c#5 . . . . . . . b4 . . . a4 . . .
+p2 f#5 - - - f#5 - - - f#5 - - - f#5 - - -
+tri f#1 - f#1 - - - - - f#1 - f#1 - - - - - d1 - d1 - - - - - c#1 - c#1 - - - - -
+drm k - k - - - h - k - k - s - h -
+[C]
+p1 f#5 . . . e5 . c#5 . d5 . . . c#5 . a4 . b4 . . . a4 . g#4 . a4 . . . c#5 . . .
+p2 f#4 a4 c#5 a4 f#4 a4 c#5 a4 d4 f#4 a4 f#4 d4 f#4 a4 f#4 b3 d4 f#4 d4 b3 d4 f#4 d4 c#4 f4 g#4 f4 c#4 f4 g#4 f4
+tri f#1 - f#2 - f#1 - f#2 - d1 - d2 - d1 - d2 - b1 - b1 - b1 - b1 - c#2 - c#2 - c#2 - c#2 -
+drm k - h - s - h - k k h - s - h h
+order A B B C C

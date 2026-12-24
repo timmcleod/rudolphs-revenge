@@ -1,0 +1,8 @@
+; Before the eighth boss.
+[music faceoff]
+[face krampus rudolph_patch]
+KRAMPUS: Bells, bombs, box, nut, coal, ears, eyes. You went through my whole list. You even checked it twice.
+RUDOLPH: One name left.
+KRAMPUS: Six hundred years I carried the chain so that he could carry the sack. Somebody had to be the monster, or nobody would believe in the saint.
+RUDOLPH: You're tired.
+KRAMPUS: I am. He says that you're what comes next. Show me. When I hit the ground, reindeer, don't be standing on it.

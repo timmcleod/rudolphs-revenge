@@ -25,11 +25,12 @@ void screen_off(void) {
     PPU_CTRL = 0;
     col_ready = 0;
     fill_count = 0;
+    line_count = light_ready = 0;
 }
 
 void screen_on(u8 mask) {
     static u8 stale;
-    scroll_lo = 0;
+    scroll_lo = scroll_y = 0;
     ppu_ctrl = CTRL_BASE;
     ppu_mask = mask;
     stale = PPU_STATUS;  /* clear an old vblank flag before enabling NMI */

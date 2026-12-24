@@ -1,0 +1,16 @@
+; Opens level 4.
+[music codec]
+[black]
+DECEMBER 24
+19:45 HOURS
+
+NORTH POLE
+ASSEMBLY LINE NINE
+
+[radio kringle rudolph_patch]
+KRINGLE: Last stop. Donner and Blitzen are past the assembly line.
+RUDOLPH: You sound close, Kringle.
+KRINGLE: It's a good radio.
+RUDOLPH: I can hear sleigh bells behind you.
+KRINGLE: ...Tinsel is waiting for you. The one who took your eye. I thought you'd like to know.
+RUDOLPH: I'd like to know a lot of things.

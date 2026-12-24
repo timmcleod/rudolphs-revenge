@@ -21,6 +21,7 @@ function pitch(token, part, where) {
   return n;
 }
 
+const stored = new Map();
 function compile(name) {
   const file = `songs/${name}.txt`, patterns = new Map();
   let speed, voices, order, current;
@@ -42,15 +43,18 @@ function compile(name) {
   for (const [pi, id] of ids.entries()) for (const part of PARTS) {
     const { rest = ['-'], where = '' } = patterns.get(id)[part] ?? {};
     if (rows % rest.length) fail(`${where}: ${rest.length} steps don't divide evenly into ${rows}`);
+    // One time through the line; $FF makes the player start it over.
     const events = [];
-    for (let r = 0; r < rows; r++) {
+    for (let r = 0; r < rest.length; r++) {
       const t = rest[r % rest.length];
       if (t === '.' || (t === '-' && events.at(-1)?.[0] === 0)) {
         if (!events.length) fail(`${where}: starts by holding a note`);
         events.at(-1)[1]++;
       } else events.push([t === '-' ? 0 : pitch(t, part, where), 1]);
     }
-    out.push(`${name}_${pi}_${part}: .byte ${events.flat().join(',')}`);
+    const bytes = [...events.flat(), 255].join(','), label = `${name}_${pi}_${part}`;
+    if (stored.has(bytes)) out.push(`${label} = ${stored.get(bytes)}`);
+    else { stored.set(bytes, label); out.push(`${label}: .byte ${bytes}`); }
   }
   const list = order.map((o) => ids.includes(o) ? ids.indexOf(o) : fail(`${file}: order uses unknown pattern "${o}"`));
   return `${out.join('\n')}

@@ -1,0 +1,10 @@
+; Before the sixth boss.
+[music faceoff]
+[face whisper rudolph_patch]
+WHISPER: "I brought my own light." "Everybody misses." "Something has to." You have such a lovely voice on tape.
+RUDOLPH: Then you have Kringle on tape, too.
+WHISPER: Hours of him. Did you never wonder why he calls from inside the building?
+RUDOLPH: Play it for me.
+WHISPER: Three of me will stand before you. Two are smoke. Only the real one casts a shadow.
+RUDOLPH: Why tell me that?
+WHISPER: I've kept secrets all my life. I wanted to see how it feels to give one away.

@@ -1,0 +1,52 @@
+; The last scene.
+[music rescue]
+[black]
+DECEMBER 24
+23:52 HOURS
+
+OUT ON THE ICE
+
+[face vixen rudolph_patch]
+VIXEN: There he is. We're all here, Rudolph. All eight.
+RUDOLPH: Then go home. It's over.
+
+[face comet rudolph_patch]
+COMET: There's a sleigh back there. Loaded. Every kid in the world is on that list.
+RUDOLPH: I told him to find someone else.
+
+[face cupid rudolph_patch]
+CUPID: You told him. Nobody told the kids.
+
+[face donner rudolph_patch]
+DONNER: It's foggy out there, son. Worst I've ever seen. We'd need somebody up front with a very good nose.
+RUDOLPH: ...
+RUDOLPH: Get in line. I'll take the front.
+
+[black]
+They flew all night.
+No whip. No orders.
+Just nine friends
+and one red light.
+
+[black]
+DECEMBER 25
+06:02 HOURS
+
+THE LAST HOUSE
+
+By the fire, someone had
+left nine carrots,
+a blanket, and a note.
+
+"Dear Rudolph,
+I'm scared of the dark.
+Thank you for the light.
+Love, Noelle. Age 6."
+
+[face vixen rudolph_patch]
+VIXEN: Rudolph? Are you crying?
+RUDOLPH: It's the eye patch.
+VIXEN: Come sit down. They're starting a game, and they want you on their team.
+RUDOLPH: ...They do?
+VIXEN: They always should have. Merry Christmas, Rudolph.
+RUDOLPH: Merry Christmas, Vixen.

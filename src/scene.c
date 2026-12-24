@@ -132,16 +132,17 @@ static void draw_string(u16 address, const u8 *text) {
 }
 
 static void call_screen(u8 id, u8 in_person) {
-    static u8 i, first, lower;
+    static u8 i, lower;
+    static const u8 *colors;
 
     begin_screen();
     on_radio = 1;
     faces = radio_banks[id];
     show_mouth(0);
-    first = id * 12;
+    colors = radio_colors + (u16)id * 12;
     lower = radio_lower[id];
     vram_address(0x3F04);
-    for (i = 0; i < 12; ++i) PPU_DATA = radio_colors[(u8)(first + i)];
+    for (i = 0; i < 12; ++i) PPU_DATA = colors[i];
     draw_portrait(3, 128, 1, 0x55, lower == 1 ? 0xF5 : 0x55);
     draw_portrait(19, 192, 5, 0xAA, lower == 2 ? 0xFA : 0xAA);
     if (!in_person) {
@@ -260,6 +261,38 @@ static void set_speaker(void) {
     }
 }
 
+/* Scrolls one pixel every other frame. The screen is 30 rows tall and wraps
+   around, so each row that leaves the top is reused at the bottom. */
+static void roll(void) {
+    static u8 r, i, blanks;
+
+    begin_screen();
+    on_radio = 0;
+    screen_on(0x0A);
+    r = 0;
+    blanks = 0;
+    while (blanks < 30 && !skip) {
+        if (*script == SCENE_END) {
+            ++blanks;
+        } else {
+            for (i = 0; i < 26; ++i) col_tiles[i] = script[i] - 32;
+            script += 26;
+            line_hi = 0x20 + (r >> 3);
+            line_lo = (r << 5) + TEXT_LEFT;
+            line_count = 26;
+        }
+        next_frame();
+        if (++r == 30) r = 0;
+        put(TEXT_LEFT, r, 0, 26);
+        for (i = 0; i < 8; ++i) {
+            ++scroll_y;
+            if (scroll_y == 240) scroll_y = 0;
+            next_frame();
+            next_frame();
+        }
+    }
+}
+
 void play_scene(u8 id) {
     static u8 c;
 
@@ -286,6 +319,8 @@ void play_scene(u8 id) {
             home();
         } else if (c == SCENE_MUSIC) {
             play_music(*script++);
+        } else if (c == SCENE_ROLL) {
+            roll();
         } else if (c == SCENE_SHOT) {
             gunshot();
         } else if (c == SCENE_SPEAKER) {

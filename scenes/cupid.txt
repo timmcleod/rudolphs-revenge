@@ -1,0 +1,16 @@
+; After Cupid is rescued.
+[music rescue]
+[black]
+CUPID
+RESCUED
+
+[face cupid rudolph_patch]
+CUPID: Rudolph! Oh, your eye. Who did that to you?
+RUDOLPH: Same one who did all of it, I think.
+CUPID: None of us were ever hurt. Did you notice? Good oats. Warm blankets. You don't feed a hostage like that. You feed bait.
+RUDOLPH: Don't go to the safe house. Hide.
+CUPID: What are you going to do?
+RUDOLPH: Finish the mission. Then have a word with the boss.
+
+[black]
+END OF LEVEL 3

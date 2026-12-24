@@ -1,0 +1,19 @@
+; Whisper: a tango for someone who is not where you think.
+speed 7
+voices pluck pluck
+[A]
+p1 a4 . . g#4 a4 . e4 . f4 . . e4 f4 . c4 .
+p2 - - c4 - - - c4 - - - a3 - - - a3 -
+tri a1 - - a1 e2 - e1 - f1 - - f1 c2 - c2 -
+drm k - - h s - h - k - - h s - h -
+[B]
+p1 b3 . d4 . f4 . g#4 . b4 . a4 g#4 a4 . - -
+p2 - - g#3 - - - b3 - - - c4 - - - c4 -
+tri e1 - - e1 b1 - e2 - a1 - - a1 e2 - a1 -
+drm k - - h s - h - k - - h s h h h
+[C]
+p1 c5 . . b4 c5 . a4 . d5 . . c5 b4 . g#4 .
+p2 e4 - a4 - e4 - a4 - f4 - a4 - e4 - g#4 -
+tri a1 - - a1 c2 - e2 - d2 - - d2 e2 - e1 -
+drm k - - h s - h - k - k h s - s -
+order A B A B C C B

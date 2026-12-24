@@ -122,7 +122,9 @@ static void measure_view(u8 number) {
     static const u8 *p;
 
     i = number;
-    range = alert ? SIGHT_ALERT : SIGHT;
+    range = SIGHT;
+    if (dark) range = SIGHT_DARK;
+    if (alert) range = SIGHT_ALERT;
     eye = guard_x[i] + 8;
     col = (u8)(eye >> 4);
     p = level + ((u16)col << 4);
@@ -348,8 +350,9 @@ static void draw_guard(u8 number) {
         spr_x -= 4;
         spr_y += 10;
     }
-    spr_attr = PAL_GUARD;
-    if (!guard_right[i]) spr_attr = PAL_GUARD | FLIP_X;
+    /* On the assembly line they are made of steel. */
+    spr_attr = area_theme[area] == THEME_ASSEMBLY ? PAL_WHITE : PAL_GUARD;
+    if (!guard_right[i]) spr_attr |= FLIP_X;
     spr_tile = SPR_SOLDIER1;
     if (guard_state[i] == SQUASHED) spr_tile = SPR_SQUASHED;
     else if (guard_state[i] == CHOKED) spr_tile = SPR_CHOKED;

@@ -1,0 +1,10 @@
+; Before the seventh boss.
+[music faceoff]
+[face tinsel rudolph_patch]
+TINSEL: Eleven hundred yards, in a blizzard, with a moving target. One eye. No damage to the nose. It was the best shot of my life.
+RUDOLPH: You had the whole head.
+TINSEL: I had orders. Take an eye, and see if the subject still walks.
+RUDOLPH: He walks.
+TINSEL: So I see. This time nobody gave me an order.
+RUDOLPH: When the light is low, I jump. When it's high, I don't. You taught me that.
+TINSEL: Then let's find out if you were listening.

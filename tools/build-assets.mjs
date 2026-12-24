@@ -4,8 +4,8 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { cArray, fail, lines as allLines, songNumber, tile } from './art.mjs';
 
 const ROWS = 15, MAX_GUARDS = 8, MAX_LIGHTS = 3, MAX_JETS = 3, NO_SCENE = 255;
-const BOSSES = ['silverbell', 'bauble', 'punchline', 'walnut'];
-const THEMES = ['outdoors', 'factory'];
+const BOSSES = ['silverbell', 'bauble', 'punchline', 'walnut', 'soot', 'whisper', 'tinsel', 'krampus', 'santa'];
+const THEMES = ['outdoors', 'factory', 'tunnel', 'hq', 'assembly', 'rooftop']; // palettes are in src/level.c
 const LEVEL_BANKS = [0, 3, 4, 5]; // see nes.cfg
 const lines = (path) => allLines(path).filter((l) => !l.startsWith(';'));
 
@@ -49,6 +49,7 @@ const legend = {
   '.': 'sky', '#': 'snow', '=': 'deck', K: 'crate', H: 'hazard', W: 'window', '*': 'star', T: 'tree', f: 'fence',
   l: 'lamp', d: 'dish', X: 'brace', '~': 'water', C: 'cagetop', c: 'cagebottom', S: 'sky', E: 'sky', L: 'sky', B: 'sky', A: 'sky',
   '>': 'beltright', '<': 'beltleft', P: 'pipe', G: 'gear', R: 'rocket', J: 'valve',
+  o: 'rock', Y: 'timber', i: 'lantern', s: 'server', m: 'screen', r: 'rack',
 };
 function readArea(file) {
   const bad = (msg) => fail(`levels/${file}: ${msg}`);
@@ -83,7 +84,7 @@ function readArea(file) {
     }
     data.push(0); // pad each column to 16 bytes so lookups are shifts
   }
-  for (const [ch, what] of [['S', 'start'], ['B', 'boss'], ['C', 'cage']]) if (found[ch].length !== 1) bad(`needs exactly one ${what} (${ch})`);
+  for (const [ch, what] of [['S', 'start'], ['B', 'boss'], ['C', 'cage']]) if (found[ch].length !== (ch === 'C' && scenes.boss?.[0] === 'santa' ? 0 : 1)) bad(`needs exactly one ${what} (${ch})`);
   if (found.S[0][0] > 7) bad('the start (S) must be in the first 8 columns');
   if (found.E.length > MAX_GUARDS || found.L.length > MAX_LIGHTS || found.J.length > MAX_JETS) bad(`at most ${MAX_GUARDS} guards (E), ${MAX_LIGHTS} searchlights (L), and ${MAX_JETS} steam jets (J)`);
   for (const [c, r] of found.L) for (let i = -3; i <= 4; i++) if (solid(c + i, r) || !solid(c + i, r + 1)) bad(`the searchlight at column ${c + 1} needs flat floor from 3 tiles left to 4 right`);
@@ -100,8 +101,9 @@ function readArea(file) {
 }
 const files = readdirSync('levels').filter((f) => f.endsWith('.txt')).sort();
 const areas = files.map(readArea);
-if (areas.length % 2) fail('levels are made of two areas each');
-for (let i = 0; i < areas.length; i += 2) if (areas[i].armor.length + areas[i + 1].armor.length !== 1) fail(`${files[i]} and ${files[i + 1]}: need exactly one piece of body armor (A) between them`);
+// Levels are two areas each, and the finale is one more.
+if (areas.length % 2 !== 1) fail('expected pairs of areas, then the finale');
+for (let i = 0; i + 1 < areas.length; i += 2) if (areas[i].armor.length + areas[i + 1].armor.length !== 1) fail(`${files[i]} and ${files[i + 1]}: need exactly one piece of body armor (A) between them`);
 let bank = 0, used = 0;
 for (const a of areas) {
   if (used + a.data.length > 8192) { bank++; used = 0; }
@@ -134,6 +136,7 @@ writeFileSync('build/assets.h', `${note}#ifndef ASSETS_H
 #define ASSETS_H
 ${defines.join('\n')}
 #define META_GOAL ${metaIndex.cagetop}
+${THEMES.map((t, i) => `#define THEME_${t.toUpperCase()} ${i}`).join('\n')}
 #define META_BELTRIGHT ${metaIndex.beltright}
 #define META_BELTLEFT ${metaIndex.beltleft}
 #define AREA_COUNT ${areas.length}
@@ -152,6 +155,6 @@ writeFileSync('build/area_scenes.h', `${note}#define NO_SCENE ${NO_SCENE}
 ${[['intro', 0], ['boss', 1], ['boss', 2, 'defeat'], ['outro', 0]].map(([k, n, as]) =>
     `static const unsigned char area_${as ?? k}_scene[] = { ${areas.map((a) => scene(a.scenes[k]?.[n])).join(', ')} };`).join('\n')}
 static const unsigned char area_song[] = { ${areas.map((a) => a.scenes.song).join(', ')} };
-static const unsigned char boss_song[] = { ${BOSSES.map((b) => songNumber(b, 'bosses')).join(', ')} };
+static const unsigned char boss_song[] = { ${[...BOSSES, 'robot'].map((b) => songNumber(b, 'bosses')).join(', ')} };
 `);
 console.log(`Areas: ${areas.map((a) => `${a.cols} columns, ${a.guards.length} guards`).join('; ')}. Tiles: ${next.bg}/256 background, ${next.sprite - 256}/256 sprite.`);

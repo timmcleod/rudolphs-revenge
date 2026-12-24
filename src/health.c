@@ -47,9 +47,9 @@ u8 draw_hearts(void) {
     spr_y = 15;
     need = 0;
     for (i = 0; need < max_health; ++i) {
-        if (i == HEARTS_PER_ROW) {
+        if (spr_x == 16 + HEARTS_PER_ROW * 10) {
             spr_x = 16;
-            spr_y = 26;
+            spr_y += 11;
         }
         need += HEART;
         if (i < armor) {

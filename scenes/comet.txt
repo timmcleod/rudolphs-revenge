@@ -1,0 +1,18 @@
+; After Comet is rescued.
+[music rescue]
+[black]
+COMET
+RESCUED
+
+[face comet rudolph_patch]
+COMET: I saw your light coming from a mile off. I thought it was the train.
+RUDOLPH: What's down here, Comet?
+COMET: Blueprints. Miles of them. Steel legs, steel antlers. And one drawing with a red bulb on the front.
+RUDOLPH: Me.
+COMET: It said, "Final test subject." Not target. Subject. Somebody is grading you, Rudolph.
+
+[music codec]
+[radio kringle rudolph_patch]
+RUDOLPH: Kringle. What am I being tested for?
+KRINGLE: ...You're tired. Cupid is in the council's headquarters. So is their spymaster, Whisper. Whisper has heard every word we ever said.
+RUDOLPH: Good. Then there's a recording.

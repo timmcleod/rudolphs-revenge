@@ -1,0 +1,14 @@
+; Krampus's last words.
+[music elegy]
+[face krampus_fallen rudolph_patch]
+KRAMPUS: Good. Good. Now I can put the chain down.
+RUDOLPH: Tell me what I'm walking into.
+KRAMPUS: A Christmas present. He's been wrapping it for years, and it has your face.
+RUDOLPH: And him?
+KRAMPUS: On the roof. He was good, once. That's the worst thing I know about him.
+
+[black]
+KRAMPUS
+
+The Naughty List
+is closed.

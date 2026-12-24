@@ -1,0 +1,13 @@
+; After Donner is rescued.
+[music rescue]
+[black]
+DONNER
+RESCUED
+
+[face donner rudolph_patch]
+DONNER: Took a bullet, lost an eye, still on your feet. That's my kid.
+RUDOLPH: You told me to hide my nose, Dad.
+DONNER: I know. I was wrong. I've had a lot of time in that cage to think about how wrong.
+RUDOLPH: ...Later. Where's Blitzen?
+DONNER: Behind Krampus. He runs the Naughty List. He only ever answered to one man, Rudolph. We all did.
+RUDOLPH: Yeah. I'm starting to see that.

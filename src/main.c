@@ -24,21 +24,17 @@ static void draw_hud(void) {
         need += GLOW_SHOT;
     }
     if (boss_state == FIGHTING) {
-        spr_y = 15;
+        /* Beside and below the glow, never beside the hearts: only 8 sprites
+           fit on a line. */
+        spr_y = y;
         spr_x = 184;
         spr_attr = PAL_WHITE;
         spr_tile = SPR_BOSSPIP;
-        n = boss_hp;
-        if (n > 5) {             /* two rows: 8 sprites fit on a line */
-            for (i = 5; i < n; ++i) {
-                draw8();
-                spr_x += 9;
+        for (i = 0; i < boss_hp; ++i) {
+            if (i == 5) {
+                spr_y = y + 11;
+                spr_x = 184;
             }
-            spr_x = 184;
-            n = 5;
-        }
-        spr_y = 26;
-        for (i = 0; i < n; ++i) {
             draw8();
             spr_x += 9;
         }
@@ -95,8 +91,14 @@ static void bury_boss(void) {
     reset_shots();
     boxed = strike = 0;
     show_level();
-    add_heart();
     pad = 0xFF;
+    if (boss_kind == SANTA) {
+        set_program_bank(BANK_BOSSES);
+        start_robot();
+        set_program_bank(BANK_GAME);
+        return;
+    }
+    add_heart();
 }
 
 /* The music follows the action. */
@@ -105,11 +107,47 @@ static void choose_song(void) {
 
     song = area_song[area];
     if (state == DEAD || boss_state == FALLING_DOWN) song = SONG_NONE;
-    else if (boss_state == FIGHTING) song = boss_song[area_info[(u8)((area << 3) + 7)]];
-    else if (boss_state == BEATEN) song = SONG_ELEGY;
+    else if (boss_state == FIGHTING) song = hush ? SONG_NONE : boss_song[boss_kind];
+    else if (boss_state == BEATEN) song = boss_kind == ROBOT ? SONG_NONE : SONG_ELEGY;
     else if (alert > HUNT_ABOVE) song = SONG_ALERT;
     else if (alert) song = SONG_EVADE;
     play_music(song);
+}
+
+/* The robot is in pieces. Rudolph walks over to Santa by himself. */
+static void walk_to_santa(void) {
+    static u8 beat;
+
+    pad = pad_new = 0;
+    boxed = 0;
+    if (!timer) {
+        timer = 255;
+        beat = 110;
+    }
+    if (beat) {
+        --beat;
+        if (px + 40 >= santa_x && !beat) {
+            state = RESCUED;
+            timer = 1;
+        }
+        return;
+    }
+    if (px + 40 < santa_x) {
+        /* Slowly. */
+        pad = (frame & 1) || vel_x < 12 ? PAD_RIGHT : 0;
+        if (px + 41 >= santa_x) beat = 100;
+        return;
+    }
+    beat = 100;
+}
+
+static void draw_gun(void) {
+    if (boss_kind != ROBOT || boss_state != BEATEN || px + 41 < santa_x) return;
+    spr_x = px - cam + 13;
+    spr_y = (u8)py + 1;
+    spr_tile = SPR_CANDYGUN;
+    spr_attr = PAL_WHITE | FLIP_X;
+    draw8();
 }
 
 /* Returns once the hostage is rescued. */
@@ -126,6 +164,7 @@ static void play_area(void) {
         begin_sprites();
 
         if (state == PLAYING) {
+            if (boss_state == BEATEN && boss_kind == ROBOT) walk_to_santa();
             update_player();
             if (py >= 240) {
                 state = DEAD;
@@ -159,6 +198,7 @@ static void play_area(void) {
         }
         choose_song();
         draw_hud();
+        draw_gun();
         draw_player();
         update_armor();
         update_shots();
@@ -183,5 +223,11 @@ void main(void) {
             play_scene(area_outro_scene[area]);
             for (timer = 40; timer; --timer) wait_frame();
         }
+        play_scene(SCENE_ID_CREDITS);
+        play_scene(SCENE_ID_SILVER_GOLD);
+        for (timer = 60; timer; --timer) wait_frame();
+        play_scene(SCENE_ID_CHRISTMAS);
+        set_program_bank(BANK_BOSSES);
+        christmas_card();
     }
 }

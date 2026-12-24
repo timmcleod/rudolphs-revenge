@@ -2,7 +2,7 @@
 #include "game.h"
 
 u8 shot_on[MAX_SHOTS];
-static u16 shot_x[MAX_SHOTS];
+u16 shot_x[MAX_SHOTS];
 static u8 shot_y[MAX_SHOTS], shot_left[MAX_SHOTS];
 
 u8 bul_kind[MAX_BULLETS];
@@ -152,7 +152,14 @@ void update_bullets(void) {
         spr_y = y;
         spr_attr = PAL_WHITE;
         if (kind == CORK) spr_tile = SPR_CORK;
-        else if (kind == BOMB) spr_tile = SPR_BOMB;
+        else if (kind == BOMB) spr_tile = boss_kind == SANTA ? SPR_PRESENT : SPR_BOMB;
+        else if (kind == WAVE) {
+            spr_tile = SPR_LAMP;
+            if (frame & 2) spr_attr = PAL_RUDOLPH;
+        } else if (kind == LASER) {
+            spr_tile = SPR_BEAM;
+            spr_attr = PAL_RUDOLPH;
+        }
         else spr_tile = SPR_KNIFE;
         if (bul_vx[i] < 0) spr_attr = PAL_WHITE | FLIP_X;
         draw8();

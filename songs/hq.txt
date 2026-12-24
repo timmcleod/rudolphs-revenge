@@ -1,0 +1,18 @@
+; Sneaking in the shadow council's headquarters: cool, and being watched.
+speed 7
+voices pluck stab
+[A]
+p1 c4 - - d#4 - - g4 - - f#4 - - d#4 - - -
+tri c2 - c2 - - - a#1 - c2 - - - d#2 - d2 -
+drm k - h - s - h - k - h h s - h -
+[B]
+p1 c4 - - d#4 - - g4 - - f#4 - - d#4 - g4 -
+p2 - - - - g4 - - - - - - - g#4 - - -
+tri g#1 - g#1 - - - g1 - g#1 - - - c2 - b1 -
+drm k - h - s - h - k - h h s - h h
+[C]
+p1 c5 . - a#4 . - g4 . - f4 - f#4 g4 . . -
+p2 d#4 . - d#4 . - d#4 . - d4 - d4 d4 . . -
+tri c2 - c2 - - - a#1 - f1 - f#1 - g1 - g1 -
+drm k - h - s - h - k - h h s - s -
+order A A B A C B

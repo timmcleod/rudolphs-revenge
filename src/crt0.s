@@ -9,6 +9,8 @@
 .exportzp _spr_x, _spr_y, _spr_tile, _spr_attr
 .export _begin_sprites, _draw8, _draw16, _draw16x8, _draw_cone, _end_sprites
 .exportzp _cone_steps, _cone_left
+.exportzp _scroll_y, _line_count, _line_hi, _line_lo, _light_ready, _light_hi, _light_lo
+.export _light_attrs
 .export _col_tiles, _col_attrs, _upload_column, _read_pad
 
 PPUCTRL = $2000
@@ -45,6 +47,13 @@ _fill_count:  .res 1    ; when not 0, draw this many copies of fill_tile
 _fill_hi:     .res 1
 _fill_lo:     .res 1
 _fill_tile:   .res 1
+_scroll_y:    .res 1
+_line_count:  .res 1    ; when not 0, copy this many tiles from col_tiles
+_line_hi:     .res 1
+_line_lo:     .res 1
+_light_ready: .res 1    ; set when light_attrs holds a pending strip
+_light_hi:    .res 1
+_light_lo:    .res 1    ; $C0-$C7
 pad:          .res 1
 _spr_x:       .res 2
 _spr_y:       .res 1
@@ -64,6 +73,7 @@ flip:         .res 1
 .segment "BSS"
 _col_tiles:   .res 60   ; 30 left tiles, then 30 right tiles
 _col_attrs:   .res 8
+_light_attrs: .res 8
 
 ; Only the last 8 KB is guaranteed to be in place at power-on, so start there
 ; and tell the cartridge to keep all of $C000-$FFFF fixed.
@@ -130,16 +140,55 @@ nmi:
     tya
     pha
     lda _frame_ready
-    beq @done           ; game is running late: keep showing the last frame
+    bne :+
+    jmp @done           ; game is running late: keep showing the last frame
+:
     lda #0
     sta OAMADDR
     lda #$02
     sta OAMDMA
     lda _col_ready
-    beq @fill
+    beq @light
     jsr _upload_column
     lda #0
     sta _col_ready
+    beq @fill
+@light:
+    lda _light_ready
+    beq @line
+    bit PPUSTATUS
+    ldx #0
+    stx _light_ready
+:   lda _light_hi
+    sta PPUADDR
+    lda _light_lo
+    sta PPUADDR
+    clc
+    adc #8
+    sta _light_lo
+    lda _light_attrs,x
+    sta PPUDATA
+    inx
+    cpx #8
+    bne :-
+    beq @fill
+@line:
+    lda _line_count
+    beq @fill
+    ldx #0
+    stx PPUCTRL
+    bit PPUSTATUS
+    lda _line_hi
+    sta PPUADDR
+    lda _line_lo
+    sta PPUADDR
+:   lda _col_tiles,x
+    sta PPUDATA
+    inx
+    cpx _line_count
+    bne :-
+    lda #0
+    sta _line_count
 @fill:
     ldx _fill_count
     beq @scroll
@@ -159,8 +208,9 @@ nmi:
     bit PPUSTATUS
     lda _scroll_lo
     sta PPUSCROLL
-    lda #0
+    lda _scroll_y
     sta PPUSCROLL
+    lda #0
     sta _frame_ready
     lda _ppu_ctrl
     sta PPUCTRL

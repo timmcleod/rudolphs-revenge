@@ -1,4 +1,4 @@
-/* State shared by the gameplay files. Guards and bosses sit in the
+/* State shared by the gameplay files. Guards and the first bosses sit in the
    swappable GAME bank, which is in place whenever a level is running. The
    rest is in the fixed bank, so it can be called at any time. */
 #ifndef GAME_H
@@ -31,6 +31,7 @@ extern u16 cam, cam_max;
 void load_area(void);
 void show_level(void);
 void update_camera(void);
+extern u8 dark;             /* only what is near Rudolph can be seen */
 void set_sky(u8 color);
 u8 __fastcall__ tile_at(u16 x, int y);
 #define SOLID(x, y) (meta_solid[tile_at((x), (y))])
@@ -64,7 +65,10 @@ void update_armor(void);    /* the piece lying in the level */
 #define KNIFE  2
 #define BOMB   3
 #define BOOM   4
+#define WAVE   5    /* runs along the floor */
+#define LASER  6
 extern u8 shot_on[MAX_SHOTS];
+extern u16 shot_x[MAX_SHOTS];
 extern u8 bul_kind[MAX_BULLETS];
 void reset_shots(void);
 void fire_beam(void);
@@ -82,15 +86,55 @@ void reset_guards(void);
 void hear_shot(void);
 void update_guards(void);
 
-/* boss.c */
+/* bosses.c: what all bosses share. Their moves are in boss.c (levels 1 and 2)
+   and boss2.c (the rest), in different banks. */
+#define SILVERBELL 0
+#define BAUBLE     1
+#define PUNCHLINE  2
+#define WALNUT     3
+#define SOOT       4
+#define WHISPER    5
+#define TINSEL     6
+#define KRAMPUS    7
+#define SANTA      8    /* and a robot reindeer, who is the one to beat */
+#define ROBOT      9    /* Robot Rudolph */
+
 #define NO_BOSS    0
 #define FIGHTING   1
 #define FALLING_DOWN 2
 #define BEATEN     3
-extern u8 boss_state, boss_hp;
+
+/* boss_mode */
+#define WAITING    0
+#define LEAPING    1
+#define MARCHING   2
+#define HIDING     3    /* in the box, in the dark, or in smoke */
+#define SHAKING    4
+#define POPPED     5
+#define CHARGING   6
+#define STUNNED    7
+
+extern u8 boss_state, boss_hp, boss_kind, boss_mode, boss_y;
+extern u16 boss_x;
+extern int fine_y, floor_y, rise;    /* 1/16 pixels */
+extern u8 wait, safe, faces_right, leap_right, low_next, thrown, half_hp, second_wave;
 void reset_boss(void);
 void start_boss(void);
 void update_boss(void);
+void face_player(void);
+u8 boss_step(u8 right, u8 pixels);   /* 0 when stopped by the arena's edge */
+u8 boss_fall(void);                  /* 1 on landing */
+
+/* boss.c and boss2.c */
+void move_boss(void);
+void draw_boss(void);
+void start_boss2(void);
+void move_boss2(void);
+void draw_boss2(void);
+void start_robot(void);
+void christmas_card(void);
+extern u16 santa_x;
+extern u8 hush;                      /* the robot's music has cut out */
 
 /* sound.c */
 void jump_sound(void);

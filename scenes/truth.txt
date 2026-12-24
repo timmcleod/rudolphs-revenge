@@ -1,0 +1,36 @@
+; The robot reindeer is down, and Santa calls a halt.
+[music none]
+[face santa rudolph_patch]
+SANTA: Enough! Hold your fire, soldier. That's enough.
+RUDOLPH: Start talking.
+
+[music codec]
+[face santa rudolph_patch]
+SANTA: The robot reindeer. The kidnapping. The council of elves. It was a cover-up, all of it.
+RUDOLPH: Covering up what?
+SANTA: You. There was never a mission, Rudolph. There was a test. I wrote it. I called it in on the radio, and you walked right through it.
+RUDOLPH: A test for what?
+SANTA: Your genes. A reindeer who shines in the dark. I had to know if that blood was meant for something greater. If it could make the perfect soldier.
+RUDOLPH: Silverbell. Walnut. Tinsel. They died for a test?
+SANTA: They were the finest killers on Earth, and you beat every one of them. With one eye. With a gift box!
+SANTA: I've read the letters of every hero who ever lived. I know one when I see one. You're a legend, Rudolph. A legendary warrior of the battlefield.
+RUDOLPH: I'm a reindeer.
+SANTA: You were. And everything you did tonight, every jump, every shot, every trick, somebody was taking notes.
+
+[music none]
+[black]
+Something heavy
+steps out of the smoke.
+
+[music faceoff]
+[face santa robot]
+SANTA: Your stride. Your aim. Your nose. No fear, and no mercy. Meet the last reindeer I will ever need.
+ROBOT: I. AM. RUDOLPH.
+
+[face robot rudolph_patch]
+ROBOT: OBSOLETE UNIT DETECTED.
+RUDOLPH: Yeah. One of us is.
+
+[black]
+FINAL BOSS
+ROBOT RUDOLPH

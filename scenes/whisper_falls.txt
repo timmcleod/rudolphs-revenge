@@ -1,0 +1,14 @@
+; Whisper's last words.
+[music elegy]
+[face whisper_fallen rudolph_patch]
+WHISPER: Shh. Listen. No radios. No footsteps. Is this what it's like for everyone else?
+RUDOLPH: The tape. Who is Kringle?
+WHISPER: He knows when you are sleeping. He knows when you're awake. Who did you think was doing the listening?
+RUDOLPH: No.
+WHISPER: I only wrote it down. He's the one who wanted to know.
+
+[black]
+WHISPER
+
+Knew everyone's name.
+Never told us theirs.

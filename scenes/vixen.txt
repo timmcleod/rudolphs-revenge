@@ -53,5 +53,3 @@ KRINGLE: Bad line. You're breaking up. Get Vixen to the safe house.
 
 [black]
 END OF LEVEL 2
-
-TO BE CONTINUED

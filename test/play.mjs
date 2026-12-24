@@ -118,8 +118,51 @@ class Game {
     this.hold(...buttons);
     this.run(1);
   }
+  // What a player can see of a boss fight.
+  look() {
+    const w = (n, i) => { const v = this.at(n, i * 2) | this.at(n, i * 2 + 1) << 8; return v > 32767 ? v - 65536 : v; };
+    const bullets = [];
+    for (let i = 0; i < 6; i++) if (this.at('bul_kind', i)) bullets.push({ kind: this.at('bul_kind', i), x: w('bul_x', i), y: w('bul_y', i) / 16, vx: w('bul_vx', i), vy: w('bul_vy', i) / 16 });
+    return { kind: this.byte('boss_kind'), mode: this.byte('boss_mode'), x: this.word('boss_x'), right: this.byte('leap_right'), bullets };
+  }
+  // One frame against the bosses of levels 3 and 4. Everything about the boss
+  // is seen "lag" frames late, but Rudolph's own position is felt at once.
+  fightLate(lag, random = () => 0) {
+    (this.past ??= []).push(this.look());
+    const seen = this.past[Math.max(0, this.past.length - 1 - lag)], { kind, mode } = seen;
+    const x = this.word('px'), lo = this.word16('cam_max') + 12, hi = lo + (kind === 8 ? 165 : 195), mid = (lo + hi) / 2;
+    const near = Math.abs(seen.x - x), toward = seen.x > x ? RIGHT : LEFT, away = toward === RIGHT ? LEFT : RIGHT;
+    const faces = (this.byte('facing') ? LEFT : RIGHT) === toward;
+    const cornered = away === LEFT ? x < lo + 6 : x > hi - 6;
+    let buttons = [], jump = false, shoot = !(mode === 3 || (kind === 7 && mode === 6));
+    if (near < 62 && !cornered) buttons.push(away);
+    else if (near < 62 && (kind === 7 && mode === 1 || kind === 8)) buttons.push(toward);
+    else if (near > 125 || !faces) buttons.push(toward);
+    if (mode === 6) {                                    // a charge: jump over it
+      const speed = kind >= 7 ? 3 : 2, comes = seen.x + (seen.right ? speed : -speed) * lag - x;
+      buttons = [];
+      if ((comes > 0) !== !!seen.right && Math.abs(comes) < 26 + speed * 9) { jump = true; }
+      if (!this.byte('grounded')) buttons.push(seen.right ? LEFT : RIGHT);
+    }
+    for (const b of seen.bullets) {
+      const bx = b.x + b.vx * lag, d = bx - x;
+      if (b.kind === 3) {                                // a bomb: be elsewhere
+        const lands = b.x + b.vx * Math.max(0, 40 - (46 / 16 + b.vy) / (3 / 16) / 1);
+        if (Math.abs(lands - x) < 46 || Math.abs(b.x - x) < 40) { this.run2 ??= x < mid ? RIGHT : LEFT; buttons = [this.run2]; }
+      } else if (b.kind === 4) {
+        if (Math.abs(b.x - x) < 44) buttons = [b.x > x && x > lo + 6 ? LEFT : RIGHT];
+      } else if (b.y + 5 >= 190 && d * b.vx < 0 && Math.abs(d) < 14 + Math.abs(b.vx) * 9) jump = true;
+    }
+    if (!seen.bullets.some((b) => b.kind === 3)) this.run2 = undefined;
+    const rising = this.held.has(A) && this.word('vel_y') < 0;
+    if (rising || (jump && this.byte('grounded') && !this.held.has(A))) buttons.push(A);
+    if (shoot && faces && !this.held.has(B) && this.byte('glow') >= 32 && random() < 0.25) buttons.push(B);
+    this.hold(...buttons);
+    this.run(1);
+  }
   // One frame of boss fighting: keep some distance, face them, shoot, dodge.
   fightBoss() {
+    if (this.byte('boss_kind') > 3) return this.fightLate(0);
     const x = this.word('px'), y = this.word('py'), bx = this.word('boss_x'), by = this.byte('boss_y');
     const left = this.word16('cam_max') + 12, right = left + 180;
     const near = Math.abs(bx - x), toward = bx > x ? RIGHT : LEFT, away = bx > x ? LEFT : RIGHT;
@@ -168,7 +211,8 @@ class Game {
   checkScreen() {
     const { cam, oam } = this.shown, covered = new Set(), chr = readFileSync('build/tiles.chr'), mem = this.nes.cpu.mem;
     const palettes = labels._meta_palette, tiles = labels._meta_tiles;
-    const colors = new Map();
+    const colors = new Map(), dark = this.byte('dark');
+    if (dark && this.byte('alert')) return;
     for (let i = 0; i < 256; i += 4) if (oam[i] < 240)
       for (let y = 1; y < 9; y++) for (let x = 0; x < 8; x++) covered.add((oam[i] + y) * 256 + oam[i + 3] + x);
     for (let y = 8; y < 232; y += 3) for (let x = 8; x < 248; x += 3) {
@@ -177,11 +221,15 @@ class Game {
       const id = mem[tiles + t * 4 + ((y >> 3) & 1) * 2 + ((wx >> 3) & 1)];
       const bit = 7 - (wx & 7), at = id * 16 + (y & 7);
       const v = (chr[at] >> bit & 1) | (chr[at + 8] >> bit & 1) << 1;
-      const key = v ? mem[palettes + t] * 4 + v : 0, got = this.screen[y * 256 + x];
+      // In the dark, only what is well inside or outside Rudolph's glow is certain.
+      const cols = Math.abs((wx >> 4) - (this.word('px') + 8 >> 4)), rows = Math.abs((y >> 4) - (this.word('py') >> 4)), lit = cols <= 2 && rows <= 1;
+      if (dark && !lit && cols < 6) continue;
+      const palette = dark && mem[palettes + t] !== 3 ? (lit ? mem[palettes + t] : 0) : mem[palettes + t];
+      const key = v ? palette * 4 + v : 0, got = this.screen[y * 256 + x];
       if (!colors.has(key)) colors.set(key, got);
       assert.equal(got, colors.get(key), `wrong pixel at screen ${x},${y} with camera ${cam}`);
     }
-    assert.ok(colors.size > 3, 'screen is blank');
+    assert.ok(colors.size > (dark ? 1 : 3), 'screen is blank');
   }
   shot(name) {
     if (!shots) return;
@@ -221,7 +269,7 @@ function watchScene(g, name) {
     g.run(1);
     while (g.byte('in_scene') && ppu.vramMem[ARROW] === 0) { g.run(1); assert.ok(++waited < 900, 'page never finished'); }
     if (!g.byte('in_scene')) break;
-    const speaker = g.row(15);
+    const speaker = g.byte('on_radio') && g.row(15);
     if (speaker) {
       const words = [17, 19, 21, 23].map((r) => g.row(r)).filter(Boolean).join(' ');
       const now = seenSaid.at(-1);
@@ -251,10 +299,10 @@ const tests = {
     const press = (b) => { g.hold(b); g.run(3); g.hold(); g.run(3); };
     press(LEFT); assert.match(g.row(19), /LEVEL 1/);
     for (let i = 0; i < 9; i++) press(RIGHT);
-    assert.match(g.row(19), new RegExp(`LEVEL ${AREAS / 2} `));
+    assert.match(g.row(19), new RegExp(`LEVEL ${AREAS >> 1} `));
     press(START); g.run(60);
     assert.equal(g.byte('in_title'), 0);
-    assert.equal(g.byte('area'), AREAS - 2);
+    assert.equal(g.byte('area'), (AREAS >> 1) * 2 - 2);
   },
   'every song makes sound, and no two sound alike'() {
     const heard = new Map();
@@ -582,6 +630,8 @@ const tests = {
     // Where to stand on each platform of the climb: [column, row].
     ['level 1', 1, 48, [[53, 10], [59, 8], [52, 6], [46.5, 5], [41, 7], [36, 7]]],
     ['level 2', 3, 32, [[37, 10], [42, 9], [49, 7], [54.5, 4], [59.5, 2]]],
+    ['level 3', 4, 48, [[53, 10], [59, 8], [65, 6], [59.5, 4]]],
+    ['level 4', 6, 32, [[37, 10], [42, 9], [36, 6], [41.5, 4], [46.5, 2]]],
   ].map(([name, area, from, climb]) => [`the body armor in ${name} can be reached on hoof, and halves damage`, () => {
     const g = new Game({ area });
     g.hoverNear(() => from * 16); g.place(from * 16, 192); g.run(20);
@@ -621,6 +671,22 @@ const tests = {
     }
     assert.deepEqual(left, [...Array.from({ length: start }, (_, i) => start - i), 0.5]);
   }])),
+  ...Object.fromEntries([4, 5, 6, 7, 8].map((area) => [`the boss of area ${area + 1} can be beaten with ordinary reflexes`, () => {
+    let wins = 0, seed = 7 + area;
+    const fights = 12, left = [], random = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+    let time = 0;
+    for (let n = 0; n < fights; n++) {
+      const lag = 14 + n % 6, g = new Game({ area });
+      for (let f = 0; f < 3000 && !g.byte('in_scene'); f++) { g.poke('health', 6); g.place(g.word16('cam_max') + 130, 192); g.run(1); }
+      g.run(20); g.skipScene(); g.run(10 + Math.floor(random() * 40));
+      assert.equal(g.hearts, 3 + area);
+      for (let f = 0; f < 60 * 120 && g.byte('boss_state') === 1 && !g.byte('state'); f++) { g.fightLate(lag, random); time++; }
+      if (g.byte('boss_state') === 2) { wins++; left.push(g.hearts); }
+      else if (process.env.TRACE) console.log(`lost: ${g.byte('boss_hp')} left, state ${g.byte('state')}`);
+    }
+    console.log(`    area ${area + 1}: won ${wins} of ${fights} with slow reactions, about ${(time / fights / 60).toFixed(0)}s each, with ${left.join(' ')} of ${3 + area} hearts left`);
+    assert.ok(wins >= fights * 0.7, `won only ${wins}`);
+  }])),
   'dying at a boss restarts at the boss, without the scene'() {
     const g = new Game();
     g.place(g.word16('cam_max') + 100, 192);
@@ -639,6 +705,52 @@ const tests = {
     assert.ok(g.word('px') > g.word16('cam_max'));
   },
 };
+// Robot Rudolph, mercy, the credits, and Christmas.
+function finale(g, step) {
+  g.run(40);
+  assert.equal(g.byte('boss_kind'), 9);
+  assert.equal(g.byte('boss_hp'), 10, 'a full bar of health');
+  assert.equal(g.song, 'robot');
+  g.checkScreen(); g.shot('robot-1');
+  // All ten pieces of the bar are drawn, with no more than 8 sprites on a line.
+  const oam = g.shown.oam, all = [...Array(64).keys()].map((i) => ({ y: oam[i * 4], tile: oam[i * 4 + 1] })).filter((o) => o.y < 100);
+  assert.equal(all.filter((o) => o.tile === define('SPR_BOSSPIP')).length, 10);
+  for (let y = 0; y < 100; y++) assert.ok(all.filter((o) => o.y <= y && o.y + 8 > y).length <= 8, `too many sprites on line ${y}`);
+  const hearts = g.hearts, songs = new Set();
+  let f = 0;
+  // Fight as hard as possible: it makes no difference.
+  for (; !g.byte('in_scene') && f < 3000; f++) {
+    const mode = g.byte('boss_mode');
+    step(() => { g.hold(...(mode < 4 ? [RIGHT, ...(f % 20 < 3 ? [B] : [])] : [])); g.run(1); });
+    if (mode < 4) assert.equal(g.byte('boss_hp'), 10);
+    songs.add(g.song);
+    if (f % 60 === 0) g.shot(`robot-${100 + f}`);
+  }
+  assert.ok(f < 3000, 'the finale ends by itself');
+  assert.deepEqual([...songs].slice(0, 2), ['robot', 'none'], 'the music cuts out');
+  assert.equal(g.hearts, hearts, 'nobody gets hurt');
+  g.shot('robot-end');
+  watchScene(g, 'mercy');
+  // Credits: every line goes by.
+  const lines = readFileSync('scenes/credits.txt', 'utf8').split('[roll]')[1].split('\n').map((l) => l.trim()).filter(Boolean), seen = new Set();
+  for (let i = 0; i < 120 && g.byte('scroll_y') === 0; i++) g.run(1);
+  assert.equal(g.song, 'credits');
+  for (let i = 0; g.byte('in_scene') && i < 5000; i++) {
+    g.run(1);
+    if (i % 8 === 0) for (let r = 0; r < 30; r++) seen.add(g.row(r));
+    if (i % 400 === 200) g.shot(`credits-${i}`);
+  }
+  assert.deepEqual(lines.filter((l) => !seen.has(l)), []);
+  watchScene(g, 'silver_gold');
+  watchScene(g, 'christmas');
+  g.run(60);
+  assert.equal(g.song, 'christmas');
+  assert.match(g.row(24), /RRY CHRISTMAS TO ALL,/);
+  g.shot('card');
+  g.hold(START); g.run(4); g.hold(); g.run(60);
+  assert.equal(g.byte('in_title'), 1);
+  console.log(`    the finale runs ${(f / 60).toFixed(0)}s from robot to mercy`);
+}
 // The whole of level 1: every scene, both areas, both bosses.
 for (let area = 0; area < AREAS; area++) tests[`area ${area + 1} (${levelFiles[area]}) can be finished, with its scenes`] = () => {
   const g = new Game({ area });
@@ -672,6 +784,7 @@ for (let area = 0; area < AREAS; area++) tests[`area ${area + 1} (${levelFiles[a
   for (let f = 0; f < 50; f++) step(() => { g.hold(); g.run(1); });
   g.shot(`fall${area}`);
   watchScene(g, sceneFor(area, 'defeat'));
+  if (area === AREAS - 1) return finale(g, step);
   g.run(30);
   assert.equal(g.byte('max_health') / 2, 4 + area, 'a new heart');
   assert.equal(g.byte('boss_state'), 3);
@@ -681,8 +794,7 @@ for (let area = 0; area < AREAS; area++) tests[`area ${area + 1} (${levelFiles[a
   g.hold();
   watchScene(g, sceneFor(area, 'outro'));
   g.run(80);
-  if (area + 1 === AREAS) assert.equal(g.byte('in_title'), 1);
-  else {
+  {
     assert.equal(g.byte('area'), area + 1);
     if (sceneFor(area + 1, 'intro')) watchScene(g, sceneFor(area + 1, 'intro'));
     else { assert.equal(g.byte('state'), 0); g.checkScreen(); }

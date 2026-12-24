@@ -1,0 +1,14 @@
+; After Blitzen is rescued.
+[music rescue]
+[black]
+BLITZEN
+RESCUED
+
+[face blitzen rudolph_patch]
+BLITZEN: That's all eight. You did it, kid.
+RUDOLPH: It isn't done.
+BLITZEN: I know. I heard him laughing up there. You know the laugh I mean.
+RUDOLPH: Get the others out. All of them.
+BLITZEN: Rudolph. We never let you join in any games. And you came for every single one of us.
+RUDOLPH: You'd have done the same.
+BLITZEN: No. We wouldn't. But we will now.

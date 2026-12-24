@@ -1,0 +1,29 @@
+; After the credits.
+[music faceoff]
+[black]
+DECEMBER 24
+23:41 HOURS
+
+SOMEWHERE UNDER THE ICE
+
+[face santa silver]
+SANTA: He thinks he let me live.
+SILVER: Didn't he?
+SANTA: I let him get close. Fur on my gloves. One drop of blood on my sleeve. That was all I ever wanted from that fight.
+SANTA: Steel rusts. Wires come loose. But blood remembers. A few small improvements, and here you are.
+SILVER: What am I?
+SANTA: You're the perfect soldier. Go and wake your brother.
+
+[face silver gold]
+GOLD: I'm awake.
+SILVER: Do you remember him?
+GOLD: I remember everything he does.
+SILVER: Is he like us?
+GOLD: No. He stopped.
+
+[music none]
+[black]
+SILVER
+
+[black]
+AND GOLD

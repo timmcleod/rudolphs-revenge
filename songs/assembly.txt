@@ -1,0 +1,18 @@
+; Sneaking past the robots: a march that nobody is marching to.
+speed 6
+voices stab pad
+[A]
+p1 d4 - d4 - - - d4 - f4 - e4 - d#4 - - -
+tri d2 - - - d2 - - - d2 - - - c#2 - - -
+drm k - h - t - h - k - h - t - h h
+[B]
+p1 d4 - d4 - - - d4 - f4 - e4 - d#4 - - -
+p2 a3 . . . . . . . g#3 . . . . . . .
+tri a#1 - - - a#1 - - - a1 - - - a1 - c#2 -
+drm k - h - t - h - k k h - t - h h
+[C]
+p1 a4 - - a4 g#4 - g4 - f4 - - f4 e4 - c#4 -
+p2 d4 . . . . . . . a#3 . . . a3 . . .
+tri d2 - d2 - d2 - d2 - a#1 - a#1 - a1 - a1 -
+drm k - s - k - s - k - s - k s s s
+order A A B B C C

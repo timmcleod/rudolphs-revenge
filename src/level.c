@@ -19,11 +19,22 @@ static const u8 palettes[32] = {
     0x0F, 0x1A, 0x16, 0x30   /* suits: green, red, white */
 };
 
-/* The factory theme replaces the first two: acid, and cold blue steel. */
-static const u8 factory_palettes[8] = {
-    0x0F, 0x0A, 0x1A, 0x2A,
-    0x0F, 0x0C, 0x1C, 0x2C
+/* Each theme has its own first two. In the tunnels the first is for what
+   Rudolph's nose does not reach. */
+static const u8 theme_palettes[] = {
+    0x0F, 0x0C, 0x11, 0x30,  0x0F, 0x07, 0x17, 0x27,  /* outdoors: ice, rust */
+    0x0F, 0x0A, 0x1A, 0x2A,  0x0F, 0x0C, 0x1C, 0x2C,  /* factory: acid, steel */
+    0x0F, 0x0F, 0x0F, 0x0C,  0x0F, 0x07, 0x17, 0x37,  /* tunnel: dark, lit */
+    0x0F, 0x04, 0x13, 0x23,  0x0F, 0x03, 0x13, 0x33,  /* hq: violet */
+    0x0F, 0x06, 0x16, 0x27,  0x0F, 0x05, 0x15, 0x36,  /* assembly: molten red */
+    0x0F, 0x0C, 0x11, 0x30,  0x0F, 0x08, 0x18, 0x38   /* rooftop: gold */
 };
+
+/* How many rows up and down are lit, by columns from Rudolph. */
+static const u8 glow_shape[] = { 3, 3, 3, 2, 1 };
+#define GLOW_COLS 4
+u8 dark;
+static u8 light_turn;
 
 void load_area(void) {
     static const u8 *info;
@@ -31,8 +42,76 @@ void load_area(void) {
     set_level_bank(area_bank[area]);
     level = area_levels[area];
     level_cols = info[0];
+    dark = area_theme[area] == THEME_TUNNEL;
     cam_max = level_cols - 16;
     cam_max <<= 4;
+}
+
+/* Colors for the pair of columns starting at an even one, in the dark. */
+static u8 *lit_out;
+static void light_columns(u8 number) {
+    static const u8 *left;
+    static const u8 *right;
+    static u8 col, here, row, top, bottom, top2, bottom2, a, m, i;
+
+    col = number;
+    left = level + ((u16)col << 4);
+    right = left + 16;
+    here = (u8)((px + 8) >> 4);
+    row = py < 0 ? 0 : (u8)(py >> 4);
+    ++row;                               /* rows from 1, so none are negative */
+    a = col > here ? col - here : here - col;
+    top = 1; bottom = 0;
+    if (a <= GLOW_COLS) {
+        m = boxed ? 0 : glow_shape[a];
+        if (!boxed || !a) {
+            top = row > m ? row - m : 1;
+            bottom = row + m;
+        }
+    }
+    ++col;
+    a = col > here ? col - here : here - col;
+    top2 = 1; bottom2 = 0;
+    if (a <= GLOW_COLS) {
+        m = boxed ? 0 : glow_shape[a];
+        if (!boxed || !a) {
+            top2 = row > m ? row - m : 1;
+            bottom2 = row + m;
+        }
+    }
+    row = 1;
+    for (i = 0; i < 8; ++i) {
+        a = meta_palette[*left];
+        if (a != 3 && (row < top || row > bottom)) a = 0;
+        m = meta_palette[*right];
+        if (m != 3 && (row < top2 || row > bottom2)) m = 0;
+        a |= m << 2;
+        ++left; ++right; ++row;
+        m = meta_palette[*left];
+        if (m == 3 || (row >= top && row <= bottom)) a |= m << 4;
+        m = meta_palette[*right];
+        if (m == 3 || (row >= top2 && row <= bottom2)) a |= m << 6;
+        ++left; ++right; ++row;
+        lit_out[i] = a;
+    }
+}
+
+/* One strip per frame, over and over, around Rudolph. */
+static void update_light(void) {
+    static u8 col;
+
+    if (!dark || col_ready) return;
+    ++light_turn;
+    if (light_turn >= 7) light_turn = 0;
+    col = (u8)((px + 8) >> 4) & 0xFE;
+    col += light_turn << 1;
+    col -= 6;
+    if (col >= level_cols) return;
+    lit_out = light_attrs;
+    light_columns(col);
+    light_hi = (col & 16) ? 0x27 : 0x23;
+    light_lo = 0xC0 + ((col & 15) >> 1);
+    light_ready = 1;
 }
 
 static void build_column(u8 number) {
@@ -54,6 +133,14 @@ static void build_column(u8 number) {
         ++i;
     }
 
+    col_hi = (col & 16) ? 0x24 : 0x20;
+    col_lo = (col & 15) << 1;
+    if (dark) {
+        lit_out = col_attrs;
+        light_columns(col & 0xFE);
+        return;
+    }
+
     /* One attribute byte colors a 2x2 block of 16-pixel tiles. */
     left = level + ((u16)(col & 0xFE) << 4);
     right = left + 16;
@@ -67,14 +154,11 @@ static void build_column(u8 number) {
         ++row;
         col_attrs[i] = a;
     }
-
-    col_hi = (col & 16) ? 0x24 : 0x20;
-    col_lo = (col & 15) << 1;
 }
 
 static void place_camera(void) {
     cam = px < 120 ? 0 : px - 120;
-    if (cam > cam_max) cam = cam_max;
+    if (cam > cam_max || boss_state != NO_BOSS) cam = cam_max;  /* the whole arena */
     scroll_lo = (u8)cam;
     ppu_ctrl = CTRL_BASE | ((u8)(cam >> 8) & 1);
 }
@@ -88,7 +172,7 @@ void show_level(void) {
     set_background_bank(1, 2);
     set_sprite_banks(4);
     load_palette(palettes, 32);
-    if (area_theme[area]) load_palette(factory_palettes, 8);
+    load_palette(theme_palettes + (area_theme[area] << 3), 8);
     sky = 0x0F;
     hide_sprites();
     place_camera();
@@ -112,18 +196,20 @@ void update_camera(void) {
     /* Two nametables hold 32 columns, and 17 are visible. Keep a margin
        drawn on both sides, one column per frame. */
     col = (u8)(cam >> 4);
-    if (col == cam_col) return;
-    if (col > cam_col) {
-        ++cam_col;
-        col = cam_col + 18;
-    } else {
-        --cam_col;
-        col = cam_col - 2;
+    if (col != cam_col) {
+        if (col > cam_col) {
+            ++cam_col;
+            col = cam_col + 18;
+        } else {
+            --cam_col;
+            col = cam_col - 2;
+        }
+        if (col < level_cols) {
+            build_column(col);
+            col_ready = 1;
+        }
     }
-    if (col < level_cols) {
-        build_column(col);
-        col_ready = 1;
-    }
+    update_light();
 }
 
 void set_sky(u8 color) {

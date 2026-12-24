@@ -1,0 +1,15 @@
+; Tinsel's last words.
+[music elegy]
+[face tinsel_fallen rudolph_patch]
+TINSEL: So that's... what it's like. From this side of the scope.
+RUDOLPH: Any last shots?
+TINSEL: I hung on a tree once. One winter. A family sang to us every night. I've been trying to get back to that window ever since.
+RUDOLPH: Close your eyes. What do you see?
+TINSEL: Snow. And a little light. Is that you?
+RUDOLPH: It's me.
+
+[black]
+TINSEL
+
+Never missed.
+Except that window.

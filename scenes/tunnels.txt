@@ -1,0 +1,15 @@
+; Opens level 3.
+[music codec]
+[black]
+DECEMBER 24
+13:20 HOURS
+
+NORTH POLE
+THE OLD MINES
+
+[radio kringle rudolph_patch]
+KRINGLE: Comet is in the old mines, under the factory. The elves cut the power. It's pitch black down there.
+RUDOLPH: I brought my own light.
+KRINGLE: That you did. But if you can see them, they can see you. That nose carries a long way in the dark. Only the gift box hides it.
+RUDOLPH: Kringle. How did you know about my eye?
+KRINGLE: Focus on the mission, Rudolph.

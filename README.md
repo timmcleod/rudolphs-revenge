@@ -41,6 +41,10 @@ You start with 3 hearts and gain one for every boss you beat. Each level also
 hides a piece of body armor somewhere hard to reach. It outlines one of your
 hearts, and a hit takes only half of an outlined heart instead of all of it.
 
+There are four levels of two areas each, then the finale. In the old mines of
+level 3, only what is near Rudolph's nose is lit, and guards can see that glow
+from farther away. The gift box hides it.
+
 ## Change things
 
 - `src/tuning.h`: speed, jump, health, sight ranges, and other numbers
@@ -50,8 +54,9 @@ hearts, and a hit takes only half of an outlined heart instead of all of it.
 - `songs/`: the music, as text; `sneak.txt` explains the format
 - `assets/portraits/`: radio portraits, each with a closed and an open mouth
 - `assets/font.txt`: the cutscene font
-- `src/main.c`: the order of play; `level`, `player`, `health`, `shots`, `guards`, `boss`,
-  and `sound` each have their own file next to it
+- `src/main.c`: the order of play; `level`, `player`, `health`, `shots`, `guards`, `bosses`,
+  and `sound` each have their own file next to it.
+  `boss.c` and `boss2.c` hold how each boss moves
 - `src/scene.c`: cutscene player
 - `src/music.s`: music player
 - `nes.cfg`: how the cartridge (MMC3) is laid out

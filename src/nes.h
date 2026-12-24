@@ -49,6 +49,17 @@ extern u8 spr_y, spr_tile, spr_attr;
 extern u8 cone_steps, cone_left;
 #pragma zpsym("cone_steps")
 #pragma zpsym("cone_left")
+/* Smaller jobs for the next frame: line_count letters from col_tiles, or, if
+   no column is due, the colors of one 32-pixel-wide strip. */
+extern u8 scroll_y, line_count, line_hi, line_lo, light_ready, light_hi, light_lo;
+#pragma zpsym("scroll_y")
+#pragma zpsym("line_count")
+#pragma zpsym("line_hi")
+#pragma zpsym("line_lo")
+#pragma zpsym("light_ready")
+#pragma zpsym("light_hi")
+#pragma zpsym("light_lo")
+extern u8 light_attrs[8];
 extern u8 col_tiles[60];
 extern u8 col_attrs[8];
 void upload_column(void);
@@ -76,6 +87,7 @@ void set_background_bank(u8 window, u8 bank);
 void set_sprite_banks(u8 first);
 /* Swaps the 8 KB at $A000. */
 #define BANK_GAME   2
+#define BANK_BOSSES 9
 void set_program_bank(u8 bank);
 /* Swaps the 8 KB at $8000, which holds level maps. */
 void set_level_bank(u8 bank);
