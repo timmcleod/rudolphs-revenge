@@ -6,7 +6,10 @@ flash cartridge.
 
 ## Play
 
-Needs [Node.js](https://nodejs.org) and the cc65 compiler (`brew install cc65`).
+**[Play it in your browser](https://timmcleod.github.io/rudolphs-revenge/)**
+
+To build it yourself, you need [Node.js](https://nodejs.org) and the cc65
+compiler (`brew install cc65`), then run `npm install` once.
 
     npm start        # build, then play at http://localhost:8080
     npm test         # build, then a bot plays the ROM and checks it
@@ -49,3 +52,10 @@ walk over, puzzle over it, and turn his back. That is your chance.
 - `src/music.s`: music player
 - `nes.cfg`: how the cartridge (MMC3) is laid out
 - `src/crt0.s`: startup and screen-update assembly
+
+The playable page is the `gh-pages` branch, which holds a copy of `dist/`.
+
+## License
+
+[MIT](LICENSE). The web page includes the [jsnes](https://github.com/bfirsh/jsnes)
+emulator, which has its own Apache 2.0 license.

@@ -5,6 +5,7 @@ mkdirSync('dist', { recursive: true });
 for (const f of ['index.html', 'player.js']) copyFileSync(`web/${f}`, `dist/${f}`);
 writeFileSync('dist/jsnes.min.js', readFileSync('node_modules/jsnes/dist/jsnes.min.js', 'utf8')
   .replace(/\/\/# sourceMappingURL=.*/, ''));
+copyFileSync('node_modules/jsnes/LICENSE', 'dist/jsnes.LICENSE.txt');
 copyFileSync('build/rudolph.nes', 'dist/rudolph.nes');
 writeFileSync('dist/rom.js', `const ROM_BASE64 = '${readFileSync('build/rudolph.nes', 'base64')}';\n`);
 console.log('Web version: dist/index.html');

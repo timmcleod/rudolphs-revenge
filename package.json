@@ -2,6 +2,7 @@
   "name": "rudolphs-revenge",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "make",
