@@ -21,7 +21,8 @@ go on any static web host.
 | Nose beam | X, C, or J | B |
 | Hide in the gift box | Hold Down or S | Hold Down |
 | Next page in a cutscene (hold to type faster) | Up, W, Space, or Z | A |
-| Skip a cutscene | Enter | Start |
+| Start, or skip a cutscene | Enter | Start |
+| Pick a level on the title screen | Left and Right | Left and Right |
 
 Guards and searchlights that spot you raise the alert: guards speed up, chase,
 and shoot until the counter runs out. Stomping a guard is silent, but a nose

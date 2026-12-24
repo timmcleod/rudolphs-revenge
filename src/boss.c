@@ -5,18 +5,26 @@
 
 #define SILVERBELL 0
 #define BAUBLE     1
+#define PUNCHLINE  2
+#define WALNUT     3
 
 #define WAITING    0
 #define LEAPING    1
 #define MARCHING   2
+#define HIDING     3    /* Punchline: shut in the box, sliding around */
+#define SHAKING    4
+#define POPPED     5
+#define CHARGING   6    /* Walnut */
+#define STUNNED    7
 
 #define CAGE_ROOM  40   /* bosses stay this far from the right edge */
 
 u8 boss_state, boss_hp;
 u16 boss_x;
 u8 boss_y;                       /* top of the sprite, in pixels */
+u8 boss_mode;
 static int fine_y, floor_y, rise;    /* 1/16 pixels */
-static u8 kind, mode, wait, safe, faces_right, leap_right, low_next, thrown;
+static u8 kind, wait, safe, faces_right, leap_right, low_next, thrown;
 
 void reset_boss(void) {
     boss_state = NO_BOSS;
@@ -36,7 +44,7 @@ void start_boss(void) {
     rise = 0;
     boss_hp = BOSS_HP;
     boss_state = FIGHTING;
-    mode = WAITING;
+    boss_mode = kind == PUNCHLINE ? HIDING : WAITING;
     wait = 70;
     safe = faces_right = leap_right = low_next = thrown = 0;
 }
@@ -67,12 +75,12 @@ static void throw_knives(void) {
 }
 
 static void silverbell(void) {
-    if (mode == WAITING) {
+    if (boss_mode == WAITING) {
         face_player();
         --wait;
         if (wait == 20) throw_knives();
         if (!wait) {
-            mode = LEAPING;
+            boss_mode = LEAPING;
             leap_right = boss_x < cam_max + 100;
             rise = -78;
             thrown = 0;
@@ -92,7 +100,7 @@ static void silverbell(void) {
     }
     if (fine_y >= floor_y) {
         fine_y = floor_y;
-        mode = WAITING;
+        boss_mode = WAITING;
         wait = boss_hp <= BOSS_HP / 2 ? 44 : 64;
     }
     boss_y = (u8)(fine_y >> 4);
@@ -112,7 +120,7 @@ static void lob_bomb(u8 extra) {
 
 static void bauble(void) {
     --wait;
-    if (mode == WAITING) {
+    if (boss_mode == WAITING) {
         face_player();
         if (wait == 16) {
             lob_bomb(0);
@@ -120,16 +128,84 @@ static void bauble(void) {
             beam_sound();
         }
         if (!wait) {
-            mode = MARCHING;
+            boss_mode = MARCHING;
             wait = 40;
         }
         return;
     }
     step(faces_right, 1);
     if (!wait) {
-        mode = WAITING;
+        boss_mode = WAITING;
         wait = boss_hp <= BOSS_HP / 2 ? 36 : 56;
     }
+}
+
+static void punchline(void) {
+    static u8 angry, side;
+    static u16 gap;
+
+    angry = boss_hp <= BOSS_HP / 2;
+    --wait;
+    if (boss_mode == HIDING) {
+        face_player();
+        gap = faces_right ? px - boss_x : boss_x - px;
+        if (gap > 6) step(faces_right, 2);
+        if (wait && (gap > 10 || wait > 50)) return;
+        boss_mode = SHAKING;
+        wait = angry ? 26 : 34;
+        hit_sound();
+    } else if (boss_mode == SHAKING) {
+        if (wait) return;
+        boss_mode = POPPED;
+        wait = 80;
+        jump_sound();
+    } else {
+        face_player();
+        if (wait == 66 || (angry && wait == 36)) {
+            for (side = 0; side < 2; ++side) {
+                add_bullet(KNIFE, boss_x + 4, boss_y + 20, side ? 3 : -3, 0);
+                if (angry) add_bullet(KNIFE, boss_x + 4, boss_y + 8, side ? 2 : -2, -20);
+            }
+            beam_sound();
+        }
+        if (wait) return;
+        boss_mode = HIDING;
+        wait = 90;
+    }
+}
+
+static void walnut(void) {
+    if (boss_mode == CHARGING) {
+        if (step(leap_right, 3)) return;
+        boss_mode = STUNNED;          /* ran into the end of the arena */
+        wait = 110;
+        boom_sound();
+        return;
+    }
+    --wait;
+    if (boss_mode == STUNNED) {
+        if (wait) return;
+        boss_mode = WAITING;
+        wait = boss_hp <= BOSS_HP / 2 ? 50 : 70;
+        return;
+    }
+    face_player();
+    if (wait == 40 || (wait == 30 && boss_hp <= BOSS_HP / 2)) {
+        add_bullet(CORK, boss_x + 4, boss_y + 20, faces_right ? 3 : -3, 0);
+        hit_sound();
+    }
+    if (!wait) {
+        boss_mode = CHARGING;
+        leap_right = faces_right;
+        hurt_sound();
+    }
+}
+
+/* Punchline is safe in the box, and Walnut is until he is stunned. */
+static u8 armored(void) {
+    if (kind == PUNCHLINE) return boss_mode != POPPED;
+    if (kind == WALNUT) return boss_mode != STUNNED;
+    return 0;
 }
 
 static void damage(void) {
@@ -147,7 +223,15 @@ static void touch_boss(void) {
         --safe;
         return;
     }
+    if (kind == PUNCHLINE && boss_mode != POPPED) {
+        shot_hits(boss_x, boss_y + 16, 16);     /* bounces off the box */
+        return;                                 /* the box itself is harmless */
+    }
     if (shot_hits(boss_x, boss_y, 32)) {
+        if (armored()) {
+            hit_sound();
+            return;
+        }
         safe = 24;
         damage();
         return;
@@ -156,28 +240,49 @@ static void touch_boss(void) {
     if (vel_y > 0 && py < boss_y) {
         safe = 50;               /* long enough to bounce clear */
         bounce_player();
-        damage();
-    } else {
+        if (armored()) hit_sound();
+        else damage();
+    } else if (boss_mode != STUNNED) {
         hurt_player(boss_x);
     }
+}
+
+static void draw_jack(void) {
+    spr_attr = (safe & 4) ? PAL_WHITE : PAL_SUIT;
+    spr_x = boss_x - cam;
+    spr_y = boss_y + 15;
+    if (boss_mode == SHAKING && (wait & 2)) ++spr_x;
+    spr_tile = boss_mode == POPPED ? SPR_JACKOPEN : SPR_JACKBOX;
+    draw16();
+    if (boss_mode != POPPED) return;
+    spr_y -= 15;
+    if (wait & 8) --spr_y;       /* bobs on the spring */
+    spr_tile = SPR_JACKTOP;
+    draw16();
 }
 
 static void draw_boss(void) {
     static u8 throwing;
 
-    throwing = mode == WAITING && wait <= 26;
+    if (kind == PUNCHLINE) {
+        draw_jack();
+        return;
+    }
+    throwing = boss_mode == WAITING && wait <= 26;
     spr_attr = PAL_SUIT;
     if (safe & 4) spr_attr = PAL_WHITE;
-    if (kind == BAUBLE) spr_attr = (safe & 4) ? PAL_WHITE : PAL_GUARD;
+    if (kind != SILVERBELL) spr_attr = (safe & 4) ? PAL_WHITE : PAL_GUARD;
     if (!faces_right) spr_attr |= FLIP_X;
     spr_x = boss_x - cam;
     spr_y = boss_y - 1;
     if (kind == SILVERBELL) spr_tile = throwing ? SPR_BELLTOP2 : SPR_BELLTOP1;
+    else if (kind == WALNUT) spr_tile = boss_mode == STUNNED ? SPR_NUTTOP2 : SPR_NUTTOP1;
     else spr_tile = throwing ? SPR_BAUBTOP2 : SPR_BAUBTOP1;
     draw16();
     spr_y += 16;
-    if (kind == SILVERBELL) spr_tile = mode == LEAPING ? SPR_BELLBOT2 : SPR_BELLBOT1;
-    else spr_tile = (mode == MARCHING && (wait & 8)) ? SPR_BAUBBOT2 : SPR_BAUBBOT1;
+    if (kind == SILVERBELL) spr_tile = boss_mode == LEAPING ? SPR_BELLBOT2 : SPR_BELLBOT1;
+    else if (kind == WALNUT) spr_tile = (boss_mode == CHARGING && ((u8)boss_x & 16)) ? SPR_NUTBOT2 : SPR_NUTBOT1;
+    else spr_tile = (boss_mode == MARCHING && (wait & 8)) ? SPR_BAUBBOT2 : SPR_BAUBBOT1;
     draw16();
 }
 
@@ -197,7 +302,9 @@ void update_boss(void) {
         return;
     }
     if (kind == SILVERBELL) silverbell();
-    else bauble();
+    else if (kind == BAUBLE) bauble();
+    else if (kind == PUNCHLINE) punchline();
+    else walnut();
     if (state == PLAYING) touch_boss();
     draw_boss();
 }

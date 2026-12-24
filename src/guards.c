@@ -46,6 +46,41 @@ void reset_guards(void) {
     }
 }
 
+/* Steam comes up for 48 frames out of every 128, after a warning puff. */
+static void update_jets(void) {
+    static u8 i, clock, at, y, count;
+    static u16 x;
+
+    if (at_boss) return;
+    count = area_jets[area];
+    at = area * MAX_JETS;
+    clock = frame;
+    for (i = 0; i < count; ++i) {
+        x = (u16)jet_cols[at] << 4;
+        y = jet_rows[at] << 4;
+        ++at;
+        clock &= 127;
+        if (clock < 64 && (u16)(x + 16 - cam) < 288) {
+            spr_x = x - cam;
+            spr_y = y - 5;
+            spr_attr = PAL_WHITE;
+            if (clock & 4) spr_attr = PAL_WHITE | FLIP_X;
+            if (clock < 16) {
+                spr_tile = SPR_STEAM + 2;
+                spr_y += 4;
+                draw16x8();
+            } else {
+                spr_tile = SPR_STEAM;
+                draw16();
+                spr_y -= 16;
+                draw16();
+                if ((u16)(px + 8 - x) < 16 && (u16)(py + 32 - y) < 48) hurt_player(x);
+            }
+        }
+        clock += 48;
+    }
+}
+
 static void raise_alert(void) {
     if (!alert) alert_sound();
     alert = 99;
@@ -262,5 +297,6 @@ void update_guards(void) {
         if (guard_state[i] != GONE) draw_guard(i);
     }
     update_lights();
+    update_jets();
     set_sky(alert ? 0x06 : 0x0F);
 }

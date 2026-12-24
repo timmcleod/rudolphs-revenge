@@ -1,0 +1,17 @@
+; After Punchline, Prancer is free.
+[black]
+PRANCER
+RESCUED
+
+[face prancer rudolph]
+PRANCER: They made me run. Hours of it, on a belt, with wires on my chest. An elf wrote down everything I did.
+RUDOLPH: What for?
+PRANCER: I saw it at the end of the line. It had my antlers. It had my face. It blinked at me, Rudolph.
+RUDOLPH: Get to the safe house.
+PRANCER: Has anyone heard from Dasher since he got there?
+
+[radio kringle rudolph]
+RUDOLPH: Kringle. Put Dasher on.
+KRINGLE: He's resting. Vixen isn't. Colonel Walnut runs the weapons plant. That armor will stop your beam cold.
+RUDOLPH: Everybody has a weak spot.
+KRINGLE: He charges like a bull. Let the wall do the work.

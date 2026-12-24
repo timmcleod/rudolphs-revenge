@@ -35,6 +35,8 @@
 #define RELOAD_FRAMES 70
 #define CORK_SPEED     2
 
+#define BELT_SPEED    14  /* conveyor belts, in 1/16 pixel per frame */
+
 #define BOSS_HP        8
 
 #endif

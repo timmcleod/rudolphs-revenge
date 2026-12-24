@@ -24,6 +24,10 @@ class Game {
     this.nes = new jsnes.NES({ onFrame: (b) => { this.screen = b; }, emulateSound: false });
     this.nes.loadROM(rom);
     this.held = new Set();
+    this.run(20);
+    assert.equal(this.byte('in_title'), 1);
+    if (options.title) return;
+    this.hold(START); this.run(3); this.hold();
     if (options.scene) return;
     this.run(30);
     this.nes.cpu.mem[labels._area] = options.area ?? 0;
@@ -94,6 +98,12 @@ class Game {
       target ||= g.state === 1 && g.x > x && g.x < x + 120 && Math.abs(y - g.y) < 12;
     }
     const buttons = [RIGHT];
+    // Wait for steam to clear, or for a moment when it will stay clear.
+    const area = this.byte('area');
+    for (let i = 0; i < this.at('area_jets', area); i++) {
+      const jx = this.at('jet_cols', area * 3 + i) * 16, clock = (this.byte('frame') + i * 48) & 127;
+      if (this.byte('grounded') && jx > x && jx - x < 48 && jx - x > 16 && (clock < 64 || clock > 92)) { buttons.length = 0; if (this.word('vel_x') > 0) buttons.push(LEFT); jump = false; }
+    }
     if (jump) buttons.push(A);
     if (target && !this.held.has(B)) buttons.push(B);
     this.hold(...buttons);
@@ -118,10 +128,23 @@ class Game {
       buttons.length = 0;
       buttons.push(wall ? (flee === LEFT ? RIGHT : LEFT) : flee);
     }
+    // Colonel Walnut: jump his charge, and save beams for when he is stunned.
+    // Punchline: keep away from the shaking box, and shoot when he pops up.
+    const kind = this.at('area_info', this.byte('area') * 8 + 7), mode = this.byte('boss_mode');
+    let shoot = true, leap = false;
+    if (kind === 3) {
+      shoot = mode === 7;
+      if (mode === 6) { buttons.length = 0; leap = near < 52; if (leap || !this.byte('grounded')) buttons.push(toward); }
+      else if (mode === 7) { buttons.length = 0; if (facing !== toward || near > 90) buttons.push(toward); else if (near < 40 && !cornered) buttons.push(away); }
+    } else if (kind === 2) {
+      shoot = mode === 5;
+      if (mode !== 5) { buttons.length = 0; this.flee ??= x < left + 90 ? RIGHT : LEFT; if (near < 64) buttons.push(this.flee); }
+      else this.flee = undefined;
+    }
     const threat = this.bullets().some((b) => Math.abs(b.x - x) < 40 && b.y > y - 2 && b.y < y + 16);
     const airborne = this.word('vel_y') < 0 && this.held.has(A);
-    if (airborne || (this.byte('grounded') && !this.held.has(A) && (threat || (cornered && near < 44 && by > 120)))) buttons.push(A);
-    if (facing === toward && !this.held.has(B) && this.byte('glow') >= 32 && y > by - 4 && y < by + 28) buttons.push(B);
+    if (airborne || (this.byte('grounded') && !this.held.has(A) && (threat || leap || (kind < 2 && cornered && near < 44 && by > 120)))) buttons.push(A);
+    if (shoot && facing === toward && !this.held.has(B) && this.byte('glow') >= 32 && y > by - 4 && y < by + 28) buttons.push(B);
     this.hold(...buttons);
     this.run(1);
   }
@@ -196,7 +219,7 @@ function watchScene(g, name) {
       if (now && now.name === speaker && !said.includes(`${now.name}: ${now.words}`)) now.words += ` ${words}`;
       else seenSaid.push({ name: speaker, words });
     } else seenBlack.push(...[11, 13, 15, 17].map((r) => g.row(r)).filter(Boolean));
-    if (page++ < 5) g.shot(`scene-${name}-${page}`);
+    if (page++ < 5 || name === 'vixen') g.shot(`scene-${name}-${page}`);
     g.hold(A); g.run(3); g.hold(); g.run(8);
   }
   assert.deepEqual(seenBlack, black);
@@ -212,6 +235,45 @@ function besideGuard(area, i, dx) {
 }
 
 const tests = {
+  'title screen picks a level'() {
+    const g = new Game({ title: true });
+    g.shot('title');
+    assert.match(g.row(15), /RUDOLPH'S REVENGE/);
+    const press = (b) => { g.hold(b); g.run(3); g.hold(); g.run(3); };
+    press(LEFT); assert.match(g.row(19), /LEVEL 1/);
+    for (let i = 0; i < 9; i++) press(RIGHT);
+    assert.match(g.row(19), new RegExp(`LEVEL ${AREAS / 2} `));
+    press(START); g.run(60);
+    assert.equal(g.byte('in_title'), 0);
+    assert.equal(g.byte('area'), AREAS - 2);
+  },
+  'conveyor belts carry Rudolph'() {
+    const ride = (tile) => {
+      for (let area = 0; area < AREAS; area++) {
+        const g = new Game({ area });
+        for (let c = 0; c < g.at('area_info', area * 8) - 20; c++) for (let r = 2; r < 15; r++) {
+          if ([0, 1, 2].every((i) => g.tile(c + i, r) === define(tile) && !g.solid(c + i, r - 1) && !g.solid(c + i, r - 2))) {
+            g.place((c + 1) * 16, (r - 1) * 16); g.run(20);
+            return g.word('px') - (c + 1) * 16;
+          }
+        }
+      }
+      assert.fail(`no ${tile} in any level`);
+    };
+    assert.ok(ride('META_BELTRIGHT') > 10);
+    assert.ok(ride('META_BELTLEFT') < -10);
+  },
+  'steam jets hurt, but only while they blow'() {
+    const area = [...Array(AREAS).keys()].find((a) => new Game({ area: a }).at('area_jets', a) > 0);
+    const g = new Game({ area }), x = g.at('jet_cols', area * 3) * 16, y = g.at('jet_rows', area * 3) * 16;
+    g.hoverNear(() => x);
+    for (let n = 0; n < g.guards; n++) g.poke('guard_state', 0, n);
+    while ((g.byte('frame') & 127) !== 64) g.run(1);
+    g.place(x, y); g.run(50);
+    assert.equal(g.byte('health'), 3);
+    g.run(60); g.shot('steam');
+    assert.equal(g.byte('health'), 2);
+  },
   'briefing shows every word of the script, in order, then starts the level'() {
     const g = new Game({ scene: true });
     g.run(20);
@@ -435,7 +497,9 @@ for (let area = 0; area < AREAS; area++) tests[`area ${area + 1} (${levelFiles[a
   g.run(20);
   while (g.byte('boss_state') === 1) {
     assert.ok(g.byte('deaths') < 12 && frames < 60000, `boss won: ${g.byte('boss_hp')} health left after ${g.byte('deaths')} tries`);
+    const hp = g.byte('health'), was = { mode: g.byte('boss_mode'), x: g.word('px'), bx: g.word('boss_x'), y: g.word('py'), b: g.bullets() };
     step(() => g.fightBoss());
+    if (process.env.TRACE && g.byte('health') < hp) console.log('hit', g.byte('boss_hp'), JSON.stringify(was));
     if (++boss % 100 === 0 && boss < 900) g.shot(`fight${area}-${boss}`);
   }
   bossDeaths = g.byte('deaths');
@@ -443,13 +507,20 @@ for (let area = 0; area < AREAS; area++) tests[`area ${area + 1} (${levelFiles[a
   assert.equal(g.byte('state'), 2, 'reaches the cage');
   g.hold();
   watchScene(g, sceneFor(area, 'outro'));
-  if (area + 1 < AREAS) { g.run(30); assert.equal(g.byte('area'), area + 1); assert.equal(g.byte('state'), 0); g.checkScreen(); }
+  g.run(80);
+  if (area + 1 === AREAS) assert.equal(g.byte('in_title'), 1);
+  else {
+    assert.equal(g.byte('area'), area + 1);
+    if (sceneFor(area + 1, 'intro')) watchScene(g, sceneFor(area + 1, 'intro'));
+    else { assert.equal(g.byte('state'), 0); g.checkScreen(); }
+  }
   console.log(`    ${(reached / 60).toFixed(0)}s to the boss with ${health} of 3 health; beat the boss on try ${bossDeaths + 1}, ${(boss / 60).toFixed(0)}s of fighting; ${late} slow frames of ${frames}`);
   assert.ok(late === 0, `${late} slow frames near columns ${[...new Set(lateAt.map((v) => v >> 4))].join(' ')}`);
 };
 
 let failed = 0;
 for (const [name, fn] of Object.entries(tests)) {
+  if (process.env.ONLY && !name.includes(process.env.ONLY)) continue;
   try { fn(); console.log(`ok   ${name}`); } catch (e) { failed++; console.log(`FAIL ${name}\n    ${e.message}`); }
 }
 console.log(`${failed} of ${Object.keys(tests).length} tests failed`);

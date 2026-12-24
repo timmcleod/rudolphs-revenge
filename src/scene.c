@@ -14,7 +14,7 @@
 
 #define NOBODY      2
 
-u8 in_scene;
+u8 in_scene, in_title;
 
 static const u8 *script;
 static u8 pad, pad_new, skip;
@@ -216,6 +216,31 @@ static void wait_for_button(void) {
     put(28, 25, 0, 1);
 }
 
+/* One flash, then black. A single flash, to be kind to sensitive eyes. */
+static void gunshot(void) {
+    NOISE[0] = 0x0F;
+    NOISE[2] = 0x0B;
+    NOISE[3] = 0x08;
+    fill_hi = 0x3F;
+    fill_lo = 0;
+    fill_tile = 0x30;
+    fill_count = 1;
+    next_frame();
+    next_frame();
+    fill_tile = 0x06;
+    fill_count = 1;
+    next_frame();
+    NOISE[0] = 0x05;     /* fade out */
+    NOISE[3] = 0x08;
+    pad = 0;             /* holding A does not rush this */
+    pause(20);
+    fill_tile = 0x0F;
+    fill_count = 1;
+    ppu_mask = 0;
+    next_frame();
+    pause(100);
+}
+
 static void set_speaker(void) {
     static u8 count, x;
 
@@ -255,6 +280,8 @@ void play_scene(u8 id) {
         } else if (c == SCENE_FACE) {
             call_screen(*script++, 1);
             home();
+        } else if (c == SCENE_SHOT) {
+            gunshot();
         } else if (c == SCENE_SPEAKER) {
             set_speaker();
         } else if (c == SCENE_LINE) {
@@ -269,4 +296,38 @@ void play_scene(u8 id) {
         }
     }
     in_scene = 0;
+}
+
+u8 title_screen(u8 levels) {
+    static u8 count, choice, i;
+
+    count = levels;
+    choice = 0;
+    set_program_bank(BANK_SCENES);
+    in_title = 1;
+    skip = 0;
+    begin_screen();
+    on_radio = 1;
+    faces = radio_banks[TITLE_RADIO];
+    show_mouth(0);
+    vram_address(0x3F04);
+    for (i = 0; i < 12; ++i) PPU_DATA = radio_colors[(u8)(TITLE_RADIO * 12 + i)];
+    draw_portrait(11, 192, 3, 0xAA, 0xFA);
+    draw_string(0x2000 + 15 * 32 + 8, "RUDOLPH'S REVENGE");
+    draw_string(0x2000 + 19 * 32 + 10, "<  LEVEL 1  >");
+    draw_string(0x2000 + 23 * 32 + 10, "PRESS  START");
+    screen_on(0x0A);
+    pad = 0xFF;
+    do {
+        next_frame();
+        i = choice;
+        if ((pad_new & PAD_RIGHT) && choice + 1 < count) ++choice;
+        if ((pad_new & PAD_LEFT) && choice) --choice;
+        if (i != choice) {
+            blip();
+            put(19, 19, '1' - 32 + choice, 1);
+        }
+    } while (!skip && !(pad_new & PAD_A));
+    in_title = 0;
+    return choice;
 }

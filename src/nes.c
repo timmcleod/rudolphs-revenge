@@ -66,3 +66,8 @@ void set_program_bank(u8 bank) {
     BANK_SELECT = 7;
     BANK_DATA = bank;
 }
+
+void set_level_bank(u8 bank) {
+    BANK_SELECT = 6;
+    BANK_DATA = bank;
+}

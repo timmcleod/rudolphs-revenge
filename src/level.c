@@ -19,9 +19,16 @@ static const u8 palettes[32] = {
     0x0F, 0x1A, 0x16, 0x30   /* suits: green, red, white */
 };
 
+/* The factory theme replaces the first two: acid, and cold blue steel. */
+static const u8 factory_palettes[8] = {
+    0x0F, 0x0A, 0x1A, 0x2A,
+    0x0F, 0x0C, 0x1C, 0x2C
+};
+
 void load_area(void) {
     static const u8 *info;
     info = area_info + (area << 3);
+    set_level_bank(area_bank[area]);
     level = area_levels[area];
     level_cols = info[0];
     cam_max = level_cols - 16;
@@ -81,6 +88,7 @@ void show_level(void) {
     set_background_bank(1, 2);
     set_sprite_banks(4);
     load_palette(palettes, 32);
+    if (area_theme[area]) load_palette(factory_palettes, 8);
     sky = 0x0F;
     hide_sprites();
     place_camera();

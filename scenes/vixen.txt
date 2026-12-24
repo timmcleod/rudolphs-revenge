@@ -1,0 +1,52 @@
+; After Colonel Walnut, Vixen is free. Then the sniper. End of level 2.
+[black]
+VIXEN
+RESCUED
+
+[face vixen rudolph]
+VIXEN: Took you long enough.
+RUDOLPH: Traffic.
+VIXEN: Listen. The Colonel took his orders by radio. I know that voice. I've known it my whole life. It's...
+
+[radio tinsel voice]
+TINSEL: I have the shot.
+VOICE: Just the eye. Do not damage the nose. We need the nose.
+
+[face vixen rudolph]
+VIXEN: Rudolph. Why is there a red light on your face?
+RUDOLPH: It's my nose.
+VIXEN: No. The other one.
+
+[radio tinsel scope]
+TINSEL: Merry Christmas.
+
+[shot]
+
+[black]
+...
+
+RUDOLPH!
+
+Stay with me!
+
+[black]
+DECEMBER 24
+09:42 HOURS
+
+[face vixen rudolph_patch]
+VIXEN: Don't touch it. The eye is gone. I stitched you up with gift ribbon.
+RUDOLPH: How do I look?
+VIXEN: Like someone who should go home.
+RUDOLPH: That sniper had my whole head in the scope, and took one eye. Why?
+VIXEN: Maybe somebody wants the rest of you.
+RUDOLPH: Light me another candy cane.
+
+[radio kringle rudolph_patch]
+KRINGLE: Rudolph! Thank goodness. I heard you took one in the eye.
+RUDOLPH: ...I never told you where I was hit.
+KRINGLE: Bad line. You're breaking up. Get Vixen to the safe house.
+
+[black]
+END OF LEVEL 2
+
+TO BE CONTINUED

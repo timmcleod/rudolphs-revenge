@@ -143,13 +143,11 @@ void main(void) {
     PPU_CTRL = CTRL_BASE;   /* wait_frame needs the vblank interrupt */
 
     for (;;) {
-        if (area_intro_scene[area] != NO_SCENE) play_scene(area_intro_scene[area]);
-        play_area();
-        play_scene(area_outro_scene[area]);
-        ++area;
-        if (area == AREA_COUNT) {
-            /* That's all so far: rest a moment, then start over. */
-            area = 0;
+        area = title_screen(AREA_COUNT / 2) << 1;
+        for (; area < AREA_COUNT; ++area) {
+            if (area_intro_scene[area] != NO_SCENE) play_scene(area_intro_scene[area]);
+            play_area();
+            play_scene(area_outro_scene[area]);
             for (timer = 40; timer; --timer) wait_frame();
         }
     }

@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { cArray, fail, lines, tile } from './art.mjs';
 
 const WIDTH = 26, ROWS = 4;
-const END = 0, BLACK = 1, RADIO = 2, SPEAKER = 3, FACE = 4, LINE = 10, PAGE = 12;
+const END = 0, BLACK = 1, RADIO = 2, SPEAKER = 3, FACE = 4, SHOT = 5, LINE = 10, PAGE = 12;
 const KB = 1024;
 const chr = new Uint8Array(128 * KB);
 chr.set(readFileSync('build/tiles.chr'), 0);   // banks 0-7: the game
@@ -113,8 +113,9 @@ function compile(file) {
       flush(where);
       const [cmd, ...args] = line.replace(/^\[|\]$/g, '').split(/\s+/);
       if (cmd === 'black' && !args.length) { mode = 'black'; out.push(BLACK); }
+      else if (cmd === 'shot' && !args.length) { mode = ''; out.push(SHOT); }
       else if ((cmd === 'radio' || cmd === 'face') && args.length === 2) {
-        mode = 'radio'; people = args; talking = -1;
+        mode = 'radio'; people = args.map((a) => a.split('_')[0]); talking = -1;
         out.push(cmd === 'radio' ? RADIO : FACE, radio(...args));
       } else fail(`${where}: can't read ${line}`);
     } else if (mode === 'black') {
@@ -127,7 +128,7 @@ function compile(file) {
       if (who !== talking) out.push(SPEAKER, who, name.length, ...text(name.toUpperCase(), where));
       talking = who;
       pages(wrap(words, where), where);
-    } else fail(`${where}: start with [black], [radio left right], or [face left right]`);
+    } else fail(`${where}: after a command, expected [black], [radio left right], or [face left right]`);
   });
   flush(`scenes/${file}`);
   out.push(END);
@@ -136,6 +137,7 @@ function compile(file) {
 
 const names = readdirSync('scenes').filter((f) => f.endsWith('.txt')).sort().map((f) => f.slice(0, -4));
 for (const n of names) if (!/^[a-z][a-z0-9_]*$/.test(n)) fail(`scenes/${n}.txt: use lowercase letters, digits, and _ in the name`);
+radio('kringle', 'rudolph'); // also used by the title screen
 const scripts = names.map((n) => compile(`${n}.txt`));
 const size = scripts.reduce((sum, s) => sum + s.length, 0);
 if (size > 8 * KB) fail(`scenes take ${size} bytes; one bank holds ${8 * KB}`);
@@ -149,6 +151,8 @@ writeFileSync('build/scenes.h', `${note}${ids.join('\n')}
 #define SCENE_RADIO ${RADIO}
 #define SCENE_SPEAKER ${SPEAKER}
 #define SCENE_FACE ${FACE}
+#define SCENE_SHOT ${SHOT}
+#define TITLE_RADIO ${radio('kringle', 'rudolph')}
 #define SCENE_LINE ${LINE}
 #define SCENE_PAGE ${PAGE}
 ${cArray('radio_banks', radios.length ? radios.map((r) => r.bank) : [0])}${

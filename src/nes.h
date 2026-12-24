@@ -74,5 +74,7 @@ void set_sprite_banks(u8 first);
 #define BANK_SCENES 1
 #define BANK_GAME   2
 void set_program_bank(u8 bank);
+/* Swaps the 8 KB at $8000, which holds level maps. */
+void set_level_bank(u8 bank);
 
 #endif

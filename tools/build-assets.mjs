@@ -3,8 +3,10 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { cArray, fail, lines as allLines, tile } from './art.mjs';
 
-const ROWS = 15, MAX_GUARDS = 8, MAX_LIGHTS = 3, NO_SCENE = 255;
-const BOSSES = ['silverbell', 'bauble'];
+const ROWS = 15, MAX_GUARDS = 8, MAX_LIGHTS = 3, MAX_JETS = 3, NO_SCENE = 255;
+const BOSSES = ['silverbell', 'bauble', 'punchline', 'walnut'];
+const THEMES = ['outdoors', 'factory'];
+const LEVEL_BANKS = [0, 3, 4, 5]; // see nes.cfg
 const lines = (path) => allLines(path).filter((l) => !l.startsWith(';'));
 
 // --- Graphics ---
@@ -46,6 +48,7 @@ if (metaIndex.cagebottom !== metaPalette.length - 1 || metaIndex.cagetop !== met
 const legend = {
   '.': 'sky', '#': 'snow', '=': 'deck', K: 'crate', H: 'hazard', W: 'window', '*': 'star', T: 'tree', f: 'fence',
   l: 'lamp', d: 'dish', X: 'brace', '~': 'water', C: 'cagetop', c: 'cagebottom', S: 'sky', E: 'sky', L: 'sky', B: 'sky',
+  '>': 'beltright', '<': 'beltleft', P: 'pipe', G: 'gear', R: 'rocket', J: 'valve',
 };
 function readArea(file) {
   const bad = (msg) => fail(`levels/${file}: ${msg}`);
@@ -53,7 +56,7 @@ function readArea(file) {
   for (const line of lines(`levels/${file}`)) {
     if (line.startsWith('@')) {
       const [cmd, ...args] = line.slice(1).split(/\s+/);
-      if (!['intro', 'boss', 'outro'].includes(cmd)) bad(`can't read "${line}"`);
+      if (!['theme', 'intro', 'boss', 'outro'].includes(cmd)) bad(`can't read "${line}"`);
       scenes[cmd] = args;
     } else if (line) chunks.at(-1).push(line);
     else if (chunks.at(-1).length) chunks.push([]);
@@ -68,13 +71,13 @@ function readArea(file) {
   const cols = grid[0].length;
   if (cols % 2 || cols < 48 || cols > 230) bad(`${cols} columns wide; need an even 48-230`);
   const solid = (c, r) => metaSolid[metaIndex[legend[grid[r]?.[c]] ?? bad(`unknown character "${grid[r]?.[c]}"`)]];
-  const found = { S: [], E: [], L: [], B: [], C: [] }, data = [];
+  const found = { S: [], E: [], L: [], J: [], B: [], C: [] }, data = [];
   for (let c = 0; c < cols; c++) {
     for (let r = 0; r < ROWS; r++) {
       const ch = grid[r][c];
       let name = legend[ch] ?? bad(`unknown character "${ch}"`);
       found[ch]?.push([c, r]);
-      if ('ELB'.includes(ch) && !solid(c, r + 1)) bad(`"${ch}" at column ${c + 1} has no floor under it`);
+      if ('ELJB'.includes(ch) && !solid(c, r + 1)) bad(`"${ch}" at column ${c + 1} has no floor under it`);
       if (ch === '#' && r && grid[r - 1][c] === '#') name = 'dirt';
       data.push(metaIndex[name]);
     }
@@ -82,20 +85,28 @@ function readArea(file) {
   }
   for (const [ch, what] of [['S', 'start'], ['B', 'boss'], ['C', 'cage']]) if (found[ch].length !== 1) bad(`needs exactly one ${what} (${ch})`);
   if (found.S[0][0] > 7) bad('the start (S) must be in the first 8 columns');
-  if (found.E.length > MAX_GUARDS || found.L.length > MAX_LIGHTS) bad(`at most ${MAX_GUARDS} guards (E) and ${MAX_LIGHTS} searchlights (L)`);
+  if (found.E.length > MAX_GUARDS || found.L.length > MAX_LIGHTS || found.J.length > MAX_JETS) bad(`at most ${MAX_GUARDS} guards (E), ${MAX_LIGHTS} searchlights (L), and ${MAX_JETS} steam jets (J)`);
   for (const [c, r] of found.L) for (let i = -3; i <= 4; i++) if (solid(c + i, r) || !solid(c + i, r + 1)) bad(`the searchlight at column ${c + 1} needs flat floor from 3 tiles left to 4 right`);
   const [bc, br] = found.B[0];
   if (bc < cols - 15 || bc > cols - 4) bad('the boss (B) must be inside the last 16 columns, away from the cage');
   for (let c = cols - 16; c < cols - 1; c++) if (solid(c, br) || solid(c, br - 1) || !solid(c, br + 1)) bad('the last 16 columns need a flat, open floor');
-  for (const [c] of [...found.E, ...found.L]) if (c >= cols - 17) bad('no guards or searchlights in the boss arena');
+  for (const [c] of [...found.E, ...found.L, ...found.J]) if (c >= cols - 17) bad('no guards, searchlights, or jets in the boss arena');
   const boss = BOSSES.indexOf(scenes.boss?.[0]);
   if (boss < 0 || !scenes.boss[1] || !scenes.outro?.[0]) bad(`needs "@boss NAME scene" (${BOSSES.join(' or ')}) and "@outro scene"`);
-  return { cols, start: found.S[0], guards: found.E, lights: found.L, boss, bossAt: [bc, br], scenes, data };
+  const theme = THEMES.indexOf(scenes.theme?.[0] ?? 'outdoors');
+  if (theme < 0) bad(`@theme must be ${THEMES.join(' or ')}`);
+  return { theme, jets: found.J, cols, start: found.S[0], guards: found.E, lights: found.L, boss, bossAt: [bc, br], scenes, data };
 }
 const files = readdirSync('levels').filter((f) => f.endsWith('.txt')).sort();
 const areas = files.map(readArea);
-const size = areas.reduce((n, a) => n + a.data.length, 0);
-if (size > 8192) fail(`levels take ${size} bytes; one bank holds 8192`);
+if (areas.length % 2) fail('levels are made of two areas each');
+let bank = 0, used = 0;
+for (const a of areas) {
+  if (used + a.data.length > 8192) { bank++; used = 0; }
+  if (bank >= LEVEL_BANKS.length) fail('out of level banks; add one to nes.cfg');
+  a.bank = LEVEL_BANKS[bank];
+  used += a.data.length;
+}
 
 const padded = (list, max, pick) => [...list.map((p) => p[pick]), ...Array(max - list.length).fill(0)];
 const arrays = {
@@ -106,6 +117,11 @@ const arrays = {
   guard_rows: areas.flatMap((a) => padded(a.guards, MAX_GUARDS, 1)),
   light_cols: areas.flatMap((a) => padded(a.lights, MAX_LIGHTS, 0)),
   light_rows: areas.flatMap((a) => padded(a.lights, MAX_LIGHTS, 1)),
+  jet_cols: areas.flatMap((a) => padded(a.jets, MAX_JETS, 0)),
+  jet_rows: areas.flatMap((a) => padded(a.jets, MAX_JETS, 1)),
+  area_jets: areas.map((a) => a.jets.length),
+  area_theme: areas.map((a) => a.theme),
+  area_bank: areas.map((a) => a.bank),
 };
 const note = '/* Generated by tools/build-assets.mjs. Do not edit. */\n';
 mkdirSync('build', { recursive: true });
@@ -114,17 +130,18 @@ writeFileSync('build/assets.h', `${note}#ifndef ASSETS_H
 #define ASSETS_H
 ${defines.join('\n')}
 #define META_GOAL ${metaIndex.cagetop}
+#define META_BELTRIGHT ${metaIndex.beltright}
+#define META_BELTLEFT ${metaIndex.beltleft}
 #define AREA_COUNT ${areas.length}
 #define MAX_GUARDS ${MAX_GUARDS}
 #define MAX_LIGHTS ${MAX_LIGHTS}
+#define MAX_JETS ${MAX_JETS}
 extern const unsigned char * const area_levels[${areas.length}];
 ${Object.entries(arrays).map(([n, d]) => `extern const unsigned char ${n}[${d.length}];`).join('\n')}
 #endif
 `);
 writeFileSync('build/assets_data.h', `${note}${Object.entries(arrays).map(([n, d]) => cArray(n, d)).join('')}
-#pragma rodata-name (push, "LEVELS")
-${areas.map((a, i) => cArray(`level_${i}`, a.data)).join('')}#pragma rodata-name (pop)
-const unsigned char * const area_levels[${areas.length}] = { ${areas.map((_, i) => `level_${i}`).join(', ')} };
+${areas.map((a, i) => `#pragma rodata-name (push, "LEVELS${a.bank}")\n${cArray(`level_${i}`, a.data)}#pragma rodata-name (pop)\n`).join('')}const unsigned char * const area_levels[${areas.length}] = { ${areas.map((_, i) => `level_${i}`).join(', ')} };
 `);
 const scene = (name) => name ? `SCENE_ID_${name.toUpperCase()}` : NO_SCENE;
 writeFileSync('build/area_scenes.h', `${note}#define NO_SCENE ${NO_SCENE}

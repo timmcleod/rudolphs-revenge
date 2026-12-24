@@ -34,6 +34,8 @@ void reset_player(void) {
 
 static void move_x(void) {
     static u16 edge, limit;
+    static u8 under;
+    static int move;
 
     if (pad & PAD_RIGHT) {
         facing = 0;
@@ -50,13 +52,19 @@ static void move_x(void) {
         vel_x += FRICTION;
         if (vel_x > 0) vel_x = 0;
     }
-    if (!vel_x) return;
+    move = vel_x;
+    if (grounded) {
+        under = tile_at(px + 8, py + 16);
+        if (under == META_BELTRIGHT) move += BELT_SPEED;
+        else if (under == META_BELTLEFT) move -= BELT_SPEED;
+    }
+    if (!move) return;
 
-    if (vel_x < 0 && pos_x < (u16)(-vel_x)) {
+    if (move < 0 && pos_x < (u16)(-move)) {
         pos_x = 0;
         vel_x = 0;
     } else {
-        pos_x += vel_x;
+        pos_x += move;
     }
     limit = level_cols - 1;
     limit <<= 8;
@@ -75,14 +83,14 @@ static void move_x(void) {
         return;
     }
 
-    if (vel_x > 0) {
+    if (move > 0) {
         edge = px + BOX_RIGHT;
         if (SOLID(edge, py) || SOLID(edge, py + 15)) {
             px = (edge & 0xFFF0) - BOX_RIGHT - 1;
             pos_x = px << 4;
             vel_x = 0;
         }
-    } else if (vel_x < 0) {
+    } else {
         edge = px + BOX_LEFT;
         if (SOLID(edge, py) || SOLID(edge, py + 15)) {
             px = (edge | 15) + 1 - BOX_LEFT;

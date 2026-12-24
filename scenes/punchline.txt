@@ -1,0 +1,9 @@
+; Before the third mini-boss.
+[face punchline rudolph]
+PUNCHLINE: Knock knock.
+RUDOLPH: Open the cage.
+PUNCHLINE: That's not how it goes! Forty years in a box, waiting for the music to stop. You learn to love an audience.
+RUDOLPH: Who put you in the box?
+PUNCHLINE: The same man who put you out in front of the sleigh. We all work for him, Rudy. Some of us just got the joke.
+RUDOLPH: What joke?
+PUNCHLINE: Pop goes the reindeer!

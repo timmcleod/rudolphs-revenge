@@ -1,0 +1,9 @@
+; Before the fourth mini-boss.
+[face walnut rudolph]
+WALNUT: Halt! Colonel Walnut, Naughty List, heavy weapons. I have cracked harder things than you.
+RUDOLPH: You build missiles in a toy factory.
+WALNUT: Peace on Earth, soldier! Somebody has to enforce it.
+RUDOLPH: Where's Santa?
+WALNUT: Ha! You march in here, you bleed for him, and you never once asked who gives the orders?
+RUDOLPH: I'm asking now.
+WALNUT: Then come and take the answer!
