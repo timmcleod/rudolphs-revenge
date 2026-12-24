@@ -42,7 +42,7 @@ void start_boss(void) {
     floor_y = (int)boss_y << 4;
     fine_y = floor_y;
     rise = 0;
-    boss_hp = BOSS_HP;
+    boss_hp = kind == PUNCHLINE ? JACK_HP : BOSS_HP;
     boss_state = FIGHTING;
     boss_mode = kind == PUNCHLINE ? HIDING : WAITING;
     wait = 70;
@@ -144,28 +144,27 @@ static void punchline(void) {
     static u8 angry, side;
     static u16 gap;
 
-    angry = boss_hp <= BOSS_HP / 2;
+    angry = boss_hp <= JACK_HP / 2;
     --wait;
     if (boss_mode == HIDING) {
         face_player();
         gap = faces_right ? px - boss_x : boss_x - px;
-        if (gap > 6) step(faces_right, 2);
+        /* Always slower than a running Rudolph. */
+        if (gap > 6) step(faces_right, angry && (wait & 1) ? 2 : 1);
         if (wait && (gap > 10 || wait > 50)) return;
         boss_mode = SHAKING;
-        wait = angry ? 26 : 34;
+        wait = JACK_SHAKE;
         hit_sound();
     } else if (boss_mode == SHAKING) {
         if (wait) return;
         boss_mode = POPPED;
-        wait = 80;
+        wait = JACK_OPEN;
         jump_sound();
     } else {
         face_player();
-        if (wait == 66 || (angry && wait == 36)) {
-            for (side = 0; side < 2; ++side) {
-                add_bullet(KNIFE, boss_x + 4, boss_y + 20, side ? 3 : -3, 0);
-                if (angry) add_bullet(KNIFE, boss_x + 4, boss_y + 8, side ? 2 : -2, -20);
-            }
+        if (wait == JACK_THROW || (angry && wait == JACK_THROW2)) {
+            for (side = 0; side < 2; ++side)
+                add_bullet(KNIFE, boss_x + 4, boss_y + 20, side ? 2 : -2, 0);
             beam_sound();
         }
         if (wait) return;
@@ -226,7 +225,13 @@ static void touch_boss(void) {
         return;
     }
     if (kind == PUNCHLINE && boss_mode != POPPED) {
-        shot_hits(boss_x, boss_y + 16, 16);     /* bounces off the box */
+        /* Beams clang off the box, and cost nothing, so there is always
+           some glow left for when he pops up. */
+        if (shot_hits(boss_x, boss_y + 16, 16)) {
+            clang_sound();
+            glow += GLOW_SHOT;
+            if (glow > GLOW_MAX) glow = GLOW_MAX;
+        }
         return;                                 /* the box itself is harmless */
     }
     if (shot_hits(boss_x, boss_y, 32)) {

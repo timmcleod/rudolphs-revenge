@@ -71,3 +71,12 @@ void puzzled_sound(void) {
     PULSE2[2] = 0x40;
     PULSE2[3] = 0x09;
 }
+
+/* A beam bouncing off something it can't hurt. */
+void clang_sound(void) {
+    sfx_lock[1] = 14;
+    PULSE2[0] = 0x03;
+    PULSE2[1] = 0;
+    PULSE2[2] = 0x2F;
+    PULSE2[3] = 0x08;
+}

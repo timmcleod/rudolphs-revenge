@@ -91,5 +91,6 @@ void alert_sound(void);
 void boom_sound(void);
 void takedown_sound(void);
 void puzzled_sound(void);
+void clang_sound(void);
 
 #endif

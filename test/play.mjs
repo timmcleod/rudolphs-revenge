@@ -543,6 +543,39 @@ const tests = {
       assert.equal(wait(true), false, `area ${area} light ${i} with box`);
     }
   },
+  'Punchline can be beaten with ordinary reflexes'() {
+    // Unlike the bot below, this player sees the boss and his knives late, by
+    // a quarter to a third of a second, and in half the fights also wastes
+    // beams on the closed box.
+    let wins = 0, seed = 1;
+    const fights = 16, left = [];
+    const random = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+    for (let n = 0; n < fights; n++) {
+      const lag = 15 + n % 6, spam = n % 2, past = [];
+      const g = new Game({ area: 2 });
+      for (let f = 0; f < 3000 && !g.byte('in_scene'); f++) { g.poke('health', 3); g.place(g.word16('cam_max') + 120, 192); g.run(1); }
+      g.run(20); g.skipScene(); g.run(10 + Math.floor(random() * 40));
+      const lo = g.word16('cam_max') + 12;
+      let flee = 0, jump = 0;
+      for (let f = 0; f < 60 * 120 && g.byte('boss_state') === 1 && !g.byte('state'); f++) {
+        past.push({ x: g.word('boss_x'), mode: g.byte('boss_mode'), knives: g.bullets() });
+        const seen = past[Math.max(0, past.length - lag)];
+        const x = g.word('px'), near = Math.abs(seen.x - x), toward = seen.x > x ? RIGHT : LEFT, away = toward === RIGHT ? LEFT : RIGHT;
+        const faces = (g.byte('facing') ? LEFT : RIGHT) === toward, open = seen.mode === 5, buttons = [];
+        if (!open) { flee ||= x < lo + 90 ? RIGHT : LEFT; if (near < 72) buttons.push(flee); }
+        else { flee = 0; if (near < 48 && x > lo + 10 && x < lo + 200) buttons.push(away); else if (!faces) buttons.push(toward); }
+        const old = past[Math.max(0, past.length - lag - 4)].knives;
+        const coming = seen.knives.some((k) => Math.abs(k.x - x) < 84 && old.every((o) => Math.abs(o.x - x) > Math.abs(k.x - x)));
+        if (coming && !jump && g.byte('grounded')) jump = 16 + Math.floor(random() * 6);
+        if (jump && --jump) buttons.push(A);
+        if ((open || spam) && faces && !g.held.has(B) && random() < 0.2) buttons.push(B);
+        g.hold(...buttons); g.run(1);
+      }
+      if (g.byte('boss_state') === 2) { wins++; left.push(g.byte('health')); }
+    }
+    console.log(`    won ${wins} of ${fights} fights with slow reactions, with ${left.join(' ')} health left`);
+    assert.ok(wins >= fights * 0.8, `won only ${wins} of ${fights}`);
+  },
   'dying at a boss restarts at the boss, without the scene'() {
     const g = new Game();
     g.place(g.word16('cam_max') + 100, 192);

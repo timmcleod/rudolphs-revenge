@@ -43,4 +43,11 @@
 
 #define BOSS_HP        8
 
+/* Punchline can only be hurt while he is out of the box, so he has less. */
+#define JACK_HP        6
+#define JACK_SHAKE    50  /* warning before he pops up */
+#define JACK_OPEN    120  /* how long he stays up */
+#define JACK_THROW    88  /* throws when this much of that time is left */
+#define JACK_THROW2   40  /* and again, once he is angry */
+
 #endif
