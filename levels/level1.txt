@@ -2,6 +2,7 @@
 ; rows; the sky above is filled in. A full screen is 16 wide and 15 high.
 ;   . sky   # ground   = ice brick   * star   T tree   S start
 ;   F goal flag   | goal pole
+;   E toy soldier, which walks back and forth on whatever it stands on
 ; Rudolph can jump 4 tiles up. Leave 3 or more tiles of ground after a drop.
 ; Keep gaps to 4 tiles and steps to 3.
 
@@ -37,7 +38,7 @@
 ................
 ................
 ...........#....
-..T.......##....
+..T..E....##....
 ############...#
 ############...#
 
@@ -60,7 +61,7 @@ T..............T
 .....#####......
 ....######......
 ..########......
-.#########...T..
+.#########..ET..
 ################
 ################
 
@@ -72,7 +73,7 @@ T..............T
 ................
 ................
 ................
-#....T.....T....
+#....T..E..T..E.
 ####..####..####
 ####..####..####
 
@@ -94,6 +95,6 @@ T..............T
 ..........|..#
 ..........|..#
 ..........|..#
-..T.....T.|..#
+..T..E..T.|..#
 ##############
 ##############

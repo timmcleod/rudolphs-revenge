@@ -17,7 +17,8 @@ go on any static web host.
 | | Browser | NES |
 |---|---|---|
 | Move | Arrow keys or A/D | D-pad |
-| Jump (hold to go higher) | Space, Z, or X | A |
+| Jump (hold to go higher) | Space or Z | A |
+| Nose beam | X, C, or J | B |
 | Restart after clearing | Enter | Start |
 
 ## Change things

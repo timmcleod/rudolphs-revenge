@@ -16,4 +16,14 @@
 #define COYOTE_FRAMES  6  /* can still jump this long after leaving a ledge */
 #define BUFFER_FRAMES  6  /* a jump pressed this early still counts on landing */
 
+#define MAX_HEALTH     3
+#define HURT_FRAMES   90  /* flashing and safe after a hit */
+#define HURT_SPEED    30  /* knocked back this fast */
+#define HURT_HOP      40
+#define STOMP_BOUNCE  52  /* hold jump to bounce higher */
+
+#define GLOW_SHOT     32  /* glow used by one nose beam */
+#define GLOW_MAX      96  /* three shots; refills one every 64 frames */
+#define BEAM_SPEED     4  /* whole pixels per frame */
+
 #endif

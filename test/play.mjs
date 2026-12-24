@@ -11,8 +11,9 @@ const labels = Object.fromEntries(readFileSync('build/labels.txt', 'utf8')
   .split('\n').filter(Boolean).map((l) => l.split(' ')).map(([, a, n]) => [n.slice(1), parseInt(a, 16)]));
 const header = readFileSync('build/assets.h', 'utf8');
 const define = (n) => +header.match(new RegExp(`#define ${n} (\\d+)`))[1];
+const ENEMY_ROWS = header.match(/enemy_rows\[\d+\] = \{([^}]*)/)[1].split(',').filter((v) => v.trim()).map(Number);
 const COLS = define('LEVEL_COLS'), GOAL = define('META_GOAL');
-const { BUTTON_A: A, BUTTON_LEFT: LEFT, BUTTON_RIGHT: RIGHT, BUTTON_START: START } = jsnes.Controller;
+const { BUTTON_A: A, BUTTON_B: B, BUTTON_LEFT: LEFT, BUTTON_RIGHT: RIGHT, BUTTON_START: START } = jsnes.Controller;
 
 class Game {
   constructor() {
@@ -23,6 +24,20 @@ class Game {
   }
   byte(n) { return this.nes.cpu.mem[labels[`_${n}`] ?? assert.fail(`no label ${n}`)]; }
   word(n) { const a = labels[`_${n}`]; const v = this.nes.cpu.mem[a] | this.nes.cpu.mem[a + 1] << 8; return v > 32767 ? v - 65536 : v; }
+  enemy(i) {
+    const at = labels._enemy_x + i * 2, mem = this.nes.cpu.mem;
+    return { state: mem[labels._enemy_state + i], x: mem[at] | mem[at + 1] << 8, row: ENEMY_ROWS[i] };
+  }
+  // Drop Rudolph somewhere, standing still, and let the camera catch up.
+  place(x, y) {
+    const mem = this.nes.cpu.mem;
+    const set = (n, v) => { mem[labels[`_${n}`]] = v & 255; mem[labels[`_${n}`] + 1] = v >> 8 & 255; };
+    set('pos_x', x * 16); set('pos_y', y * 16); set('px', x); set('py', y); set('vel_x', 0); set('vel_y', 0);
+  }
+  // Hover above the level near a soldier until it is awake and on screen.
+  goNear(i, dx) {
+    for (let f = 0; f < 200; f++) { this.place(this.enemy(i).x + dx, 0); this.run(1); }
+  }
   tile(c, r) { return r < 0 || r > 14 ? 0 : this.nes.cpu.mem[labels._level + c * 16 + r]; }
   solid(c, r) { return this.nes.cpu.mem[labels._meta_solid + this.tile(c, r)] === 1; }
   hold(...buttons) {
@@ -39,26 +54,33 @@ class Game {
       for (let r = foot + 1; r < 15; r++) floor ||= this.solid((x + 10) >> 4, r);
       jump = this.solid((x + 24) >> 4, foot) || !floor;
     }
-    if (jump) this.hold(RIGHT, A); else this.hold(RIGHT);
+    const target = ENEMY_ROWS.some((row, i) => {
+      const e = this.enemy(i), y = this.word('py');
+      return e.state === 1 && e.x > x && e.x < x + 110 && Math.abs(y - row * 16) < 12;
+    });
+    const buttons = [RIGHT];
+    if (jump) buttons.push(A);
+    if (target && !this.held.has(B)) buttons.push(B);
+    this.hold(...buttons);
     this.run(1);
   }
   run(frames) {
     while (frames--) {
       // What appears on screen is the state computed during the frame before.
-      this.shown = { cam: this.word('cam'), px: this.word('px'), py: this.word('py'), state: this.byte('state') };
+      this.shown = { cam: this.word('cam'), px: this.word('px'), py: this.word('py'), oam: this.nes.cpu.mem.slice(0x200, 0x300) };
       this.nes.frame();
     }
   }
   // Pixels must match the level map, which catches scrolling mistakes.
   checkScreen() {
-    const { cam, px, py, state } = this.shown, chr = readFileSync('build/tiles.chr'), mem = this.nes.cpu.mem;
+    const { cam, oam } = this.shown, covered = new Set(), chr = readFileSync('build/tiles.chr'), mem = this.nes.cpu.mem;
     const palettes = labels._meta_palette, tiles = labels._meta_tiles;
     const colors = new Map();
+    for (let i = 0; i < 256; i += 4) if (oam[i] < 240)
+      for (let y = 1; y < 9; y++) for (let x = 0; x < 8; x++) covered.add((oam[i] + y) * 256 + oam[i + 3] + x);
     for (let y = 8; y < 232; y += 3) for (let x = 8; x < 248; x += 3) {
       const wx = x + cam, t = this.tile(wx >> 4, y >> 4);
-      const sx = px - cam, sy = py;
-      if (x >= sx - 3 && x < sx + 19 && y >= sy - 5 && y < sy + 21) continue; // Rudolph
-      if (state === 2 && y >= 78 && y < 92) continue;            // text
+      if (covered.has(y * 256 + x)) continue; // hidden by a sprite
       const id = mem[tiles + t * 4 + ((y >> 3) & 1) * 2 + ((wx >> 3) & 1)];
       const bit = 7 - (wx & 7), at = id * 16 + (y & 7);
       const v = (chr[at] >> bit & 1) | (chr[at + 8] >> bit & 1) << 1;
@@ -126,6 +148,69 @@ const tests = {
     assert.ok(g.word('px') < 100);
     g.checkScreen();
   },
+  'soldiers patrol their floor without walking off'() {
+    ENEMY_ROWS.forEach((row, i) => {
+      const g = new Game();
+      g.goNear(i, -100);
+      const seen = new Set();
+      let turns = 0, last = g.enemy(i).x, dir = 0;
+      for (let f = 0; f < 900; f++) {
+        g.place(Math.max(0, g.enemy(i).x - 100), 0); g.run(1);
+        const { x } = g.enemy(i);
+        for (const c of [x >> 4, (x + 15) >> 4])
+          assert.ok(g.solid(c, row + 1) && !g.solid(c, row), `soldier ${i} off its floor at x=${x}`);
+        if (x !== last) { if (dir && Math.sign(x - last) !== dir) turns++; dir = Math.sign(x - last); }
+        last = x; seen.add(x);
+      }
+      assert.ok(turns > 0 && seen.size > 16, `soldier ${i} turned ${turns} times`);
+    });
+  },
+  'stomping defeats a soldier and bounces'() {
+    const g = new Game();
+    g.goNear(0, -60);
+    g.place(g.enemy(0).x, ENEMY_ROWS[0] * 16 - 50);
+    let bounced = false;
+    for (let f = 0; f < 40; f++) { g.run(1); bounced ||= g.word('vel_y') < 0; if (g.enemy(0).state === 2) g.shot('stomp'); }
+    assert.equal(g.enemy(0).state, 0);
+    assert.ok(bounced);
+    assert.equal(g.byte('health'), 3);
+  },
+  'touching a soldier hurts once per flash, and three hits restart'() {
+    const g = new Game();
+    g.goNear(0, -60);
+    const touch = () => { g.place(g.enemy(0).x - 4, ENEMY_ROWS[0] * 16); g.run(2); };
+    touch();
+    assert.equal(g.byte('health'), 2);
+    touch();
+    assert.equal(g.byte('health'), 2, 'safe while flashing');
+    for (const left of [1, 0]) { g.goNear(0, -60); touch(); assert.equal(g.byte('health'), left); }
+    assert.equal(g.byte('deaths'), 1);
+    g.run(90);
+    assert.equal(g.byte('state'), 0);
+    assert.equal(g.byte('health'), 3);
+    assert.ok(g.word('px') < 100);
+    g.checkScreen();
+  },
+  'nose beam defeats soldiers, runs out, and refills'() {
+    const g = new Game();
+    g.goNear(0, -70);
+    g.place(g.enemy(0).x - 70, ENEMY_ROWS[0] * 16); g.run(2);
+    g.hold(RIGHT); g.run(1); g.hold(B); g.run(5); g.shot('beam'); g.hold(); g.run(60);
+    assert.equal(g.enemy(0).state, 0);
+    assert.equal(g.byte('health'), 3);
+    const h = new Game();
+    let shots = 0;
+    for (let i = 0; i < 6; i++) {
+      const before = h.byte('glow');
+      h.hold(B); h.run(2); h.hold(); h.run(2);
+      if (h.byte('glow') < before) shots++;
+    }
+    assert.equal(shots, 2, 'two beams at once at most');
+    h.run(80);
+    const start = h.byte('glow');
+    h.run(300);
+    assert.ok(start < 96 && h.byte('glow') === 96, 'refills to full');
+  },
   'level can be finished, and scrolling draws correctly both ways'() {
     const g = new Game();
     let frames = 0, late = 0, lastX = 0;
@@ -142,7 +227,7 @@ const tests = {
     assert.equal(late, 0, `${late} frames took too long to compute`);
     g.hold(); g.run(60);
     g.shot('clear');
-    console.log(`    finished in ${(frames / 60).toFixed(1)}s`);
+    console.log(`    finished in ${(frames / 60).toFixed(1)}s with ${g.byte('health')} of 3 health, ${ENEMY_ROWS.filter((_, i) => g.enemy(i).state === 0).length} of ${ENEMY_ROWS.length} soldiers defeated`);
     g.checkScreen();
     g.hold(START); g.run(20); g.hold(); g.run(10);
     assert.equal(g.byte('state'), 0);

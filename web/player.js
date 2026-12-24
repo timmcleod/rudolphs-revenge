@@ -19,10 +19,11 @@ function resize() {
 
 const NES = { A: 0, B: 1, SELECT: 2, START: 3, UP: 4, DOWN: 5, LEFT: 6, RIGHT: 7 };
 const KEYS = {
-  32: NES.A, 90: NES.A, 88: NES.A,
+  32: NES.A, 90: NES.A,
+  88: NES.B, 67: NES.B, 74: NES.B,
   37: NES.LEFT, 65: NES.LEFT, 39: NES.RIGHT, 68: NES.RIGHT,
   38: NES.UP, 87: NES.UP, 40: NES.DOWN, 83: NES.DOWN,
-  67: NES.B, 13: NES.START,
+  13: NES.START,
 };
 
 // Collects each frame's sound and queues it to play right after the last one.
