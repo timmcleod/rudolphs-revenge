@@ -10,9 +10,11 @@ u8 boss_mode;
 int fine_y, floor_y, rise;
 u8 wait, safe, faces_right, leap_right, low_next, thrown, half_hp;
 
+u8 cool, turns;                  /* frames until the next dodge; a count of moves */
 u8 second_wave;                  /* Santa's second robot reindeer */
 
-static const u8 health_of[] = { BOSS_HP, BOSS_HP, JACK_HP, BOSS_HP, 7, 7, 10, 10, 10, 10 };
+static const u8 health_of[] = { BOSS_HP, 7, JACK_HP, 7, 7, 7, 8, 10, 10, 10 };
+static const u8 remains_tile[] = { SPR_REMAINS_BELL, SPR_REMAINS_BAUB, SPR_REMAINS_JACK, SPR_REMAINS_NUT, SPR_REMAINS_SOOT, SPR_REMAINS_WHIS, SPR_REMAINS_TINS, SPR_REMAINS_KRAM, SPR_REMAINS_BOT };
 static const u8 remains_color[] = { PAL_SUIT, PAL_GUARD, PAL_SUIT, PAL_GUARD, PAL_GUARD, PAL_GUARD, PAL_SUIT, PAL_RUDOLPH, PAL_WHITE };
 
 void reset_boss(void) {
@@ -36,7 +38,7 @@ void start_boss(void) {
     boss_state = FIGHTING;
     boss_mode = boss_kind == PUNCHLINE ? HIDING : WAITING;
     wait = 70;
-    safe = faces_right = leap_right = low_next = thrown = second_wave = 0;
+    safe = faces_right = leap_right = low_next = thrown = second_wave = cool = turns = 0;
     if (boss_kind >= SOOT) {
         set_program_bank(BANK_BOSSES);
         start_boss2();
@@ -69,6 +71,33 @@ u8 boss_fall(void) {
     }
     boss_y = (u8)(fine_y >> 4);
     return landed;
+}
+
+void wind_up(u8 frames) {
+    boss_mode = WINDUP;
+    wait = frames;
+    alert_sound();
+}
+
+u8 dodging(u8 rest) {
+    if (cool || !beam_coming(boss_x)) return 0;
+    cool = rest;
+    return 1;
+}
+
+void lob(u8 kind, u16 from) {
+    static int vx;
+    static u16 away;
+    static u8 to_right;
+
+    to_right = px > from;
+    away = to_right ? px - from : from - px;
+    vx = away >> 5;
+    if (vx > 5) vx = 5;
+    if (kind == BIGBOMB) vx = (away + 20) >> 6;      /* high and slow: time to run */
+    if (!to_right) vx = -vx;
+    add_bullet(kind, from + 4, boss_y, vx, kind == BIGBOMB ? -80 : -46);
+    beam_sound();
 }
 
 static u8 armored(void) {
@@ -137,7 +166,9 @@ static void touch_boss(void) {
         if (glow > GLOW_MAX) glow = GLOW_MAX;
         return;
     }
-    if (tall == 16 || boss_kind == ROBOT) return;    /* harmless */
+    /* The slam puts the box right beside him, so popping up does no harm. */
+    if (boss_kind == PUNCHLINE && boss_mode == POPPED && wait > JACK_OPEN - 36) return;
+    if ((tall == 16 && boss_mode != LEAPING) || boss_kind == ROBOT) return;    /* harmless */
     if ((u16)(px + 11 - boss_x) >= 23 || (u16)(py + 13 - boss_y) >= 43) return;
     if (vel_y > 0 && py < boss_y) {
         safe = 50;               /* long enough to bounce clear */
@@ -145,7 +176,8 @@ static void touch_boss(void) {
         if (armored()) hit_sound();
         else damage();
     } else if (boss_mode != STUNNED) {
-        hurt_player(boss_x);
+        if (boss_mode == CHARGING || tall == 16) hurt_hard(boss_x);
+        else hurt_player(boss_x);
     }
 }
 
@@ -178,7 +210,7 @@ static void draw_remains(void) {
     if (boss_kind == ROBOT) return;
     spr_x = boss_x - cam;
     spr_y = (u8)(floor_y >> 4) + 15;
-    spr_tile = SPR_REMAINS_BELL + (boss_kind << 2);
+    spr_tile = remains_tile[boss_kind];
     spr_attr = remains_color[boss_kind];
     draw16();
 }
@@ -195,12 +227,25 @@ void update_boss(void) {
     if (boss_kind >= SOOT) {
         set_program_bank(BANK_BOSSES);
         if (boss_state == FIGHTING) move_boss2();
-    } else if (boss_state == FIGHTING) {
-        move_boss();
+    } else {
+        set_program_bank(BANK_BOSSES1);
+        if (boss_state == FIGHTING) move_boss();
     }
     if (boss_state == FIGHTING && state == PLAYING) touch_boss();
     if (boss_kind >= SOOT) draw_boss2();
     else draw_boss();
     set_program_bank(BANK_GAME);
+    if (cool) --cool;
+    if (boss_mode == WINDUP && boss_state == FIGHTING && (wait & 4)) {
+        spr_x = boss_x - cam + 4;
+        spr_y = boss_y - 18;
+        if (boss_kind == PUNCHLINE) spr_y += 16;
+        spr_attr = PAL_RUDOLPH;
+        spr_tile = SPR_BANGTOP;
+        draw8();
+        spr_y += 8;
+        ++spr_tile;
+        draw8();
+    }
     if (boss_state == FALLING_DOWN && (wait & 1)) --boss_x;
 }

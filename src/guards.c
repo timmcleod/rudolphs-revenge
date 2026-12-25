@@ -24,9 +24,13 @@ static u8 guard_timer[MAX_GUARDS];       /* reloading, or lying down */
 static u8 guard_wait[MAX_GUARDS];        /* staring or shrugging */
 static u8 guard_bang[MAX_GUARDS];        /* "!" or "?" over the head */
 static u8 guard_bored[MAX_GUARDS];       /* already checked this box */
+static u8 guard_climb[MAX_GUARDS];       /* pixels climbed so far, or 0 */
 static u8 guard_count, alert_tick;
 u8 box_seen;                             /* someone watched him get in */
-static u8 hidden, hunting;               /* worked out once per frame */
+u8 hidden, creeping;
+static u8 hunting;                       /* worked out once per frame */
+u8 squad;
+static u8 call_wait, call_left, hunters;
 
 u16 light_x[MAX_LIGHTS];
 static u16 light_home[MAX_LIGHTS];
@@ -36,7 +40,7 @@ void reset_guards(void) {
     static u8 i, at;
     static const u8 *info;
 
-    alert = alert_tick = box_seen = 0;
+    alert = alert_tick = box_seen = hidden = creeping = squad = hunters = 0;
     info = area_info + (area << 3);
     guard_count = at_boss ? 0 : info[5];   /* bosses fight alone */
     light_count = at_boss ? 0 : info[6];
@@ -46,7 +50,7 @@ void reset_guards(void) {
         guard_x[i] = (u16)guard_cols[at] << 4;
         guard_y[i] = guard_rows[at] << 4;
         guard_right[i] = guard_timer[i] = guard_bang[i] = 0;
-        guard_mood[i] = guard_bored[i] = guard_view[i] = 0;
+        guard_mood[i] = guard_bored[i] = guard_view[i] = guard_climb[i] = 0;
         ++at;
     }
     at = area * MAX_LIGHTS;
@@ -94,13 +98,53 @@ static void update_jets(void) {
     }
 }
 
-static void raise_alert(void) {
-    if (!alert) alert_sound();
+#pragma code-name (push, "CODE")
+void raise_alert(void) {
+    if (!alert) {
+        alert_sound();
+        squad = SQUAD + (area >> 2);
+        call_wait = SQUAD_DELAY;
+    }
     alert = 99;
     alert_tick = 0;
 }
+#pragma code-name (pop)
 
-/* A nose beam is loud. Guards nearby turn to look. */
+/* Reinforcements run in from the sides, onto the first floor at or below
+   Rudolph's height. */
+static void call_squad(void) {
+    static u8 i, row, col;
+    static const u8 *p;
+
+    if (!hunting || !squad || hunters >= SQUAD_AT_ONCE || --call_wait) return;
+    call_wait = 10;
+    call_left ^= 1;
+    col = (u8)(cam >> 4);
+    if (call_left) {
+        if (col < 2) return;
+        --col;
+    } else {
+        col += 17;
+    }
+    if (col >= (u8)(level_cols - 17) || py < 16) return;
+    row = (u8)(py >> 4);
+    p = level + ((u16)col << 4);
+    while (row < 13 && (meta_solid[p[row]] || !meta_solid[p[(u8)(row + 1)]])) ++row;
+    if (row >= 13) return;
+    for (i = 0; i < guard_count; ++i) if (guard_state[i] == GONE) break;
+    if (i == MAX_GUARDS) return;
+    if (i == guard_count) ++guard_count;
+    guard_state[i] = WALKING;
+    guard_x[i] = (u16)col << 4;
+    guard_y[i] = row << 4;
+    guard_right[i] = call_left;
+    guard_timer[i] = 40;
+    guard_bang[i] = guard_mood[i] = guard_bored[i] = guard_view[i] = guard_climb[i] = 0;
+    --squad;
+    call_wait = SQUAD_DELAY;
+}
+
+/* A nose beam is loud. Any guard near enough to hear it raises the alert. */
 void hear_shot(void) {
     static u8 i;
     static u16 x;
@@ -110,6 +154,7 @@ void hear_shot(void) {
         if ((u16)(px + HEARING - x) < 2 * HEARING) {
             guard_right[i] = px > x;
             guard_mood[i] = PATROL;
+            raise_alert();
         }
     }
 }
@@ -204,6 +249,15 @@ u8 takedown(void) {
         takedown_sound();
         return 1;
     }
+    for (i = 0; i < MAX_FOES; ++i) {
+        if (!foe_grab[i]) continue;
+        foe_state[i] = FOE_FALLING;
+        foe_grab[i] = 0;
+        facing = foe_right[i] ? 0 : FLIP_X;
+        heal();
+        takedown_sound();
+        return 1;
+    }
     return 0;
 }
 
@@ -231,6 +285,55 @@ static u8 walk(u8 number) {
     return 1;
 }
 
+#define CLIMB_LIMIT 52   /* three tiles, and a bit */
+
+/* Only when lined up with the tiles: falls to the floor, or while hunting,
+   climbs whatever is in the way. Returns 1 if that took the whole turn. */
+static u8 climb(u8 number) {
+    static const u8 *p;
+    static const u8 *q;
+    static u8 i, row, col;
+    static u16 x;
+
+    i = number;
+    x = guard_x[i];
+    col = (u8)(x >> 4);
+    row = guard_y[i] >> 4;
+    p = level + ((u16)col << 4);
+    if (!hunting) guard_climb[i] = 0;
+    if (!guard_climb[i] && ((guard_y[i] & 15) || !meta_solid[p[(u8)(row + 1)]])) {
+        guard_y[i] += 4;
+        if (guard_y[i] >= 224) guard_state[i] = GONE;
+        return 1;
+    }
+    if (!hunting) return 0;
+    if (guard_climb[i] && (guard_y[i] & 15)) {
+        guard_y[i] -= 4;
+        guard_climb[i] += 4;
+        return 1;
+    }
+    q = p + 16;
+    if (!guard_right[i]) q -= 32;
+    if (meta_solid[q[row]]) {
+        if (guard_climb[i] >= CLIMB_LIMIT - 4 || row < 3 || meta_solid[p[(u8)(row - 1)]]) {
+            guard_climb[i] = 0;
+            return 1;
+        }
+        guard_y[i] -= 4;
+        guard_climb[i] += 4;
+        return 1;
+    }
+    /* Not into a pit, nor into the arena. */
+    ++row;
+    while (row < 14 && !meta_solid[q[row]]) ++row;
+    if (row >= 14 || (guard_right[i] && col >= (u8)(level_cols - 17)) || (!guard_right[i] && !col)) return 1;
+    guard_climb[i] = 0;
+    if (guard_right[i]) ++x;
+    else --x;
+    guard_x[i] = x;
+    return 1;
+}
+
 static void think(u8 number) {
     static u8 i;
     static u16 gap;
@@ -241,9 +344,11 @@ static void think(u8 number) {
         guard_mood[i] = PATROL;
         if (px + 8 < guard_x[i]) guard_right[i] = 0;
         else if (px > guard_x[i] + 8) guard_right[i] = 1;
-        walk(i);
+        if (!((u8)guard_x[i] & 15)) climb(i);
+        else walk(i);
         return;
     }
+    if (!((u8)guard_x[i] & 15) && climb(i)) return;
     if (guard_mood[i] == SHRUGGING) {
         if (!--guard_wait[i]) guard_mood[i] = PATROL;
         return;
@@ -277,10 +382,24 @@ static void look(u8 number) {
     i = number;
     if (guard_timer[i]) --guard_timer[i];
     /* Take turns, and skip frames that are busy drawing a new column. */
-    if (((u8)(frame + i) & 3) || col_ready) return;
+    if (((u8)(frame + i) & (hunting ? 7 : 3)) || col_ready) return;
     measure_view(i);
     if (!in_view(i)) return;
     if (hidden) {
+        if (creeping) {
+            /* Did that box just move? There is a moment to freeze. */
+            if (!guard_bang[i]) {
+                guard_bang[i] = 40;
+                if (!guard_bored[i]) guard_mood[i] = CURIOUS;
+                puzzled_sound();
+                return;
+            }
+            if (guard_bang[i] > 40 - FREEZE_FRAMES) return;
+            box_seen = 1;
+            hidden = 0;
+            guard_bang[i] = 0;
+            goto caught;
+        }
         /* Just a gift box. Odd place for one, though. */
         if (guard_mood[i] == PATROL && !guard_bored[i]) {
             guard_mood[i] = CURIOUS;
@@ -289,6 +408,7 @@ static void look(u8 number) {
         }
         return;
     }
+caught:
     if (alert <= HUNT_ABOVE) guard_bang[i] = 45;
     guard_mood[i] = PATROL;
     raise_alert();
@@ -306,9 +426,10 @@ static void touch(u8 number) {
     i = number;
     x = guard_x[i];
     y = guard_y[i];
-    if (shot_hits(x, y, 16)) {
+    if ((shot_on[0] || shot_on[1]) && shot_hits(x, y, 16)) {
         guard_state[i] = FALLING;
         hit_sound();
+        raise_alert();           /* he goes down shouting */
         return;
     }
     if ((u16)(px + 11 - x) >= 23 || (u16)(py + 13 - y) >= 27) return;
@@ -398,8 +519,8 @@ static void update_lights(void) {
             }
             light_x[i] = x;
         }
-        /* Low enough to jump over. The pool of light is 32 pixels wide. */
-        if (!boxed && (u16)(px + 10 - x) < 36 && (u16)(py + 12 - light_y[i]) < 28) raise_alert();
+        /* 32 pixels wide, and too tall to jump over. The box is safe. */
+        if (!boxed && (u16)(px + 10 - x) < 36 && (u16)(py + 96 - light_y[i]) < 112) raise_alert();
 
         spr_x = x - cam;
         spr_y = light_y[i] + 11;
@@ -416,30 +537,44 @@ static void update_lights(void) {
         spr_tile = SPR_LIGHTEND;
         spr_attr = attr | FLIP_X;
         draw8();
+        /* The edges of the beam. */
+        spr_attr = PAL_RUDOLPH;
+        spr_tile = alert ? SPR_DASHVRED : SPR_DASHV;
+        for (attr = 0; attr < 5; ++attr) {
+            spr_y -= 18;
+            draw8();
+            spr_x -= 24;
+            draw8();
+            spr_x += 24;
+        }
     }
 }
 
 void update_guards(void) {
     static u8 i, s;
 
+    hidden = boxed && !box_seen;
     if (alert) {
         ++alert_tick;
+        if (hidden) ++alert_tick;        /* they give up sooner on a box */
         if (alert_tick >= ALERT_TICK) {
             alert_tick = 0;
             --alert;
         }
     }
-    hidden = boxed && !box_seen;
     hunting = alert > HUNT_ABOVE && !hidden;
+    call_squad();
+    hunters = 0;
     for (i = 0; i < guard_count; ++i) {
         s = guard_state[i];
         /* Guards stand still until they are about to scroll into view. */
         if (s == GONE || (u16)(guard_x[i] + 32 - cam) >= 320) continue;
         if (s == WALKING) {
+            ++hunters;
             think(i);
             if (state == PLAYING) {
                 look(i);
-                touch(i);
+                if (!col_ready) touch(i);    /* a busy frame */
             }
         } else if (s == FALLING) {
             guard_y[i] += 4;
@@ -449,10 +584,17 @@ void update_guards(void) {
         }
         if (guard_state[i] != GONE) draw_guard(i);
     }
+    /* The whole squad is down: the alert is over, and the gates open. */
+    if (hunting && !squad && !hunters && state == PLAYING) {
+        alert = 0;
+        heal();
+        prize_sound();
+    }
     update_lights();
     update_jets();
-    /* Last, so that if sprites run out, it is only the dashes. */
-    for (i = 0; i < guard_count; ++i) {
+    /* Last, so that if sprites run out, it is only the dashes. There are none
+       while they hunt: by then they know where he is. */
+    for (i = 0; i < guard_count && !hunting; ++i) {
         if (guard_state[i] != WALKING || (u16)(guard_x[i] + 32 - cam) >= 320) continue;
         draw_view(i);
     }

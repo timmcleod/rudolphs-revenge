@@ -4,7 +4,7 @@ ROM = build/rudolph.nes
 all: $(ROM) dist/index.html
 
 SCENE_FILES = $(wildcard scenes/*.txt assets/portraits/*.txt) assets/font.txt
-OBJECTS = $(patsubst %,build/%.o,crt0 nes scene main level player health shots guards bosses boss boss2 sound music music_data)
+OBJECTS = $(patsubst %,build/%.o,crt0 nes scene main level player health shots guards enemies bosses boss boss2 sound music music_data)
 
 # Also writes assets_data.h, area_scenes.h, and tiles.chr.
 build/assets.h: assets/tiles.txt songs levels $(wildcard levels/*.txt) tools/build-assets.mjs tools/art.mjs

@@ -171,6 +171,7 @@ void show_level(void) {
     set_background_bank(0, 0);
     set_background_bank(1, 2);
     set_sprite_banks(4);
+    set_sprite_page(SPRITE_PAGE_BANK + (area >> 1));
     load_palette(palettes, 32);
     load_palette(theme_palettes + (area_theme[area] << 3), 8);
     sky = 0x0F;

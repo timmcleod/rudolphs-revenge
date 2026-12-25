@@ -1,4 +1,7 @@
+/* In the GAME bank, except what bosses and bullets call. */
 #include "game.h"
+#pragma code-name ("GAME")
+#pragma rodata-name ("GAME")
 
 /* Rudolph's hitbox is 12x16. His antlers stick out above it. */
 #define BOX_LEFT   2
@@ -18,6 +21,10 @@ void reset_player(void) {
     if (at_boss) {
         col = level_cols - 15;
         py = info[4];
+    } else if (checkpoint) {
+        col = checkpoint + 1;
+        py = gate_rows[area * MAX_GATES];
+        if (checkpoint != gate_cols[area * MAX_GATES]) py = gate_rows[area * MAX_GATES + 1];
     } else {
         col = info[1];
         py = info[2];
@@ -52,6 +59,10 @@ static void move_x(void) {
         vel_x += FRICTION;
         if (vel_x > 0) vel_x = 0;
     }
+    if (boxed) {
+        if (vel_x > BOX_SPEED) vel_x = BOX_SPEED;
+        else if (vel_x < -BOX_SPEED) vel_x = -BOX_SPEED;
+    }
     move = vel_x;
     if (grounded) {
         under = tile_at(px + 8, py + 16);
@@ -73,6 +84,13 @@ static void move_x(void) {
         vel_x = 0;
     }
     px = pos_x >> 4;
+
+    /* Gates are shut during an alert. */
+    if (alert && gate_ahead && (u16)(px + 10) > gate_ahead) {
+        px = gate_ahead - 10;
+        pos_x = px << 4;
+        vel_x = 0;
+    }
 
     /* No running away from a boss. */
     limit = cam_max + 8;
@@ -153,11 +171,13 @@ void update_player(void) {
         return;
     }
 
-    /* Inside the gift box, Rudolph can only sit still. */
+    /* Inside the gift box, Rudolph can only creep along. */
+    creeping = 0;
     if (grounded && (pad & PAD_DOWN)) {
         if (!boxed) enter_box();
         boxed = 1;
-        pad &= PAD_DOWN | PAD_START;
+        pad &= PAD_DOWN | PAD_START | PAD_LEFT | PAD_RIGHT;
+        if (pad & (PAD_LEFT | PAD_RIGHT)) creeping = 1;
         pad_new = 0;
     } else {
         boxed = 0;
@@ -174,10 +194,17 @@ void fall_dead(void) {
     py = pos_y >> 4;
 }
 
+#pragma code-name (push, "CODE")
+static u8 extra;
+
 void hurt_player(u16 from_x) {
+    static u8 n;
     if (hurt || strike || state != PLAYING) return;
     hurt_sound();
     lose_health();
+    n = extra;
+    if (alert && area >= PATCH_AREA) ++n;
+    for (; n && health; --n) lose_health();
     vel_y = -HURT_HOP;
     grounded = coyote = boxed = 0;
     if (!health) {
@@ -190,9 +217,16 @@ void hurt_player(u16 from_x) {
     vel_x = px < from_x ? -HURT_SPEED : HURT_SPEED;
 }
 
+void hurt_hard(u16 from_x) {
+    extra = area >= PATCH_AREA ? HEAVY_LATER : HEAVY_HIT;
+    hurt_player(from_x);
+    extra = 0;
+}
+
 void bounce_player(void) {
     vel_y = -STOMP_BOUNCE;
 }
+#pragma code-name (pop)
 
 void draw_player(void) {
     static u8 y;
@@ -202,6 +236,7 @@ void draw_player(void) {
     spr_x = px - cam;
     if (boxed) {
         spr_y = y;
+        if (creeping && (frame & 8)) --spr_y;
         spr_tile = SPR_BOX;
         spr_attr = PAL_WHITE;
         draw16();

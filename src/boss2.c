@@ -11,7 +11,7 @@ u16 santa_x;
 u8 hush;
 static u16 decoy_x[DECOYS];
 static u8 decoy_on[DECOYS];
-static u8 seed, angry, cool, santa_wait, ticks, santa_down;
+static u8 seed, angry, special, santa_wait, ticks, santa_down;
 static u16 gap;
 
 static void hide_whisper(void) {
@@ -20,7 +20,7 @@ static void hide_whisper(void) {
 }
 
 void start_boss2(void) {
-    hush = santa_down = cool = ticks = 0;
+    hush = santa_down = special = ticks = 0;
     decoy_on[0] = decoy_on[1] = 0;
     santa_x = cam_max + 212;
     santa_wait = 150;
@@ -33,22 +33,8 @@ static void measure(void) {
     gap = faces_right ? px - boss_x : boss_x - px;
 }
 
-/* Lands near Rudolph, about 40 frames later. */
-static void lob(u16 from) {
-    static int vx;
-    static u16 away;
-    static u8 right;
-
-    right = px > from;
-    away = right ? px - from : from - px;
-    vx = away >> 5;
-    if (vx > 5) vx = 5;
-    if (!right) vx = -vx;
-    add_bullet(BOMB, from + 4, boss_y, vx, -46);
-    beam_sound();
-}
-
-/* ---- Soot: only the lamp shows in the dark. Hit it, and he moves. ------- */
+/* ---- Soot: only the lamp shows in the dark. Hit it, and he moves. He sees
+   a beam coming too, and brings the ceiling down. ------------------------- */
 
 static void soot(void) {
     if (boss_mode == CHARGING) {
@@ -60,18 +46,47 @@ static void soot(void) {
     }
     --wait;
     if (boss_mode == HIDING) {
-        boss_step(leap_right, 3);
+        if (!boss_step(leap_right, 3)) leap_right ^= 1;
         if (wait) return;
+        measure();
+        if (gap < 60) {                      /* never right on top of him */
+            wait = 6;
+            return;
+        }
         boss_mode = WAITING;
         wait = 110;
         return;
     }
-    face_player();
-    if (wait == 70) lob(boss_x);
-    if (!wait) {
+    if (boss_mode == WINDUP) {
+        if (!special && wait > 12) face_player();
+        if (wait) return;
+        if (special) {
+            /* One right above Rudolph, and one to either side. */
+            add_bullet(ROCK, px + 4, 24, 0, 8);
+            add_bullet(ROCK, px + 60, 24, 0, 2);
+            add_bullet(ROCK, px - 52, 24, 0, 2);
+            boom_sound();
+            boss_mode = WAITING;
+            wait = angry ? 100 : 130;
+            return;
+        }
         boss_mode = CHARGING;
         leap_right = faces_right;
         jump_sound();
+        return;
+    }
+    face_player();
+    if (dodging(angry ? 150 : 190)) {        /* lamp out, and gone */
+        boss_mode = HIDING;
+        wait = 40;
+        leap_right = boss_x < cam_max + 108;
+        puzzled_sound();
+        return;
+    }
+    if (wait == 70) lob(BOMB, boss_x);
+    if (!wait) {
+        special = ++turns & 1;
+        wind_up(special ? 40 : 34);
     }
 }
 
@@ -80,7 +95,7 @@ static void draw_soot(void) {
     spr_x = boss_x - cam;
     spr_y = boss_y - 1;
     /* The lamp dims just before he charges. */
-    if (boss_mode != WAITING || wait > 24 || (wait & 4)) {
+    if (boss_mode != WINDUP || (wait & 4)) {
         spr_x += 4;
         spr_tile = SPR_LAMP;
         spr_attr = PAL_RUDOLPH;
@@ -98,7 +113,8 @@ static void draw_soot(void) {
     draw16();
 }
 
-/* ---- Whisper: three figures, and one shadow. ---------------------------- */
+/* ---- Whisper: three figures, and one shadow. Hears a beam coming, and
+   trades places with a decoy. --------------------------------------------- */
 
 static void throw_low(u16 from) {
     add_bullet(KNIFE, from + 4, boss_y + 20, px > from ? 2 : -2, 0);
@@ -132,6 +148,7 @@ static void place_figures(void) {
 
 static void whisper(void) {
     static u8 i;
+    static u16 x;
 
     --wait;
     if (boss_mode == HIDING) {
@@ -143,6 +160,25 @@ static void whisper(void) {
         return;
     }
     face_player();
+    if (boss_mode == WINDUP) {
+        if (wait) return;
+        add_bullet(ORB, boss_x + 4, boss_y + 18, faces_right ? 1 : -1, 0);
+        hurt_sound();
+        boss_mode = WAITING;
+        wait = 50;                           /* past the knives */
+        return;
+    }
+    if (dodging(170) && decoy_on[0]) {
+        x = boss_x;
+        boss_x = decoy_x[0];
+        decoy_x[0] = x;
+        puzzled_sound();
+    }
+    if (wait == 90 && (turns & 1)) {
+        turns = 0;
+        wind_up(44);
+        return;
+    }
     if (wait == 70) throw_low(boss_x);
     if (wait == 40 && decoy_on[0]) throw_low(decoy_x[0]);
     if (angry && wait == 16 && decoy_on[1]) throw_low(decoy_x[1]);
@@ -152,7 +188,10 @@ static void whisper(void) {
         puzzled_sound();
         throw_low(decoy_x[i]);
     }
-    if (!wait) hide_whisper();
+    if (!wait) {
+        ++turns;
+        hide_whisper();
+    }
 }
 
 static void draw_figure(u16 x) {
@@ -194,7 +233,8 @@ static void draw_whisper(void) {
     for (i = 0; i < DECOYS; ++i) if (decoy_on[i]) draw_figure(decoy_x[i]);
 }
 
-/* ---- Tinsel: watch the laser. Low means jump, high means don't. --------- */
+/* ---- Tinsel: watch the laser. Low means jump, high means don't, and
+   jumping too early brings it up. ----------------------------------------- */
 
 static void draw_laser(void) {
     static u8 n;
@@ -224,7 +264,16 @@ static void tinsel(void) {
         return;
     }
     measure();
-    if (gap < 50 && wait > 16) {     /* too close for a rifle */
+    if (boss_mode == WINDUP) {       /* the big one: always low, very fast */
+        draw_laser();
+        if (--wait) return;
+        add_bullet(SLUG, boss_x + 4, boss_y + 20, faces_right ? 6 : -6, 0);
+        boom_sound();
+        boss_mode = STUNNED;
+        wait = angry ? 70 : 90;
+        return;
+    }
+    if ((gap < 50 && wait > 16) || (boss_mode == WAITING && dodging(angry ? 180 : 220))) {
         boss_mode = LEAPING;
         leap_right = boss_x < cam_max + 108;
         rise = -78;
@@ -236,8 +285,13 @@ static void tinsel(void) {
         if (wait) return;
         boss_mode = WAITING;
         wait = 60;
+        if (++turns & 1) {
+            low_next = 1;
+            wind_up(56);
+        }
         return;
     }
+    if (wait == 22 && !grounded) low_next = 0;
     draw_laser();
     if (wait) return;
     add_bullet(KNIFE, boss_x + 4, boss_y + (low_next ? 20 : 2), faces_right ? 6 : -6, 0);
@@ -289,8 +343,12 @@ static void krampus(void) {
         return;
     }
     --wait;
+    measure();
     if (boss_mode == WAITING) {
-        face_player();
+        if (dodging(angry ? 110 : 140)) wait = 0;    /* up and over it */
+        /* Keeping your distance? He'll come to you. */
+        if (gap > 150 && wait == 40) thrown = 2;
+        if (angry && wait == 50 && thrown == 1) lob(BIGBOMB, boss_x);
         if (angry && wait == 30) {
             add_bullet(KNIFE, boss_x + 4, boss_y + 20, faces_right ? 3 : -3, 0);
             beam_sound();
@@ -300,8 +358,10 @@ static void krampus(void) {
     if (boss_mode == STUNNED) {
         boss_mode = WAITING;
         wait = 50;
-    } else if (thrown >= 2) {
+    } else if (boss_mode == WAITING && thrown >= 2 && wait == 0 && cool < 100) {
         thrown = 0;
+        wind_up(40);
+    } else if (boss_mode == WINDUP) {
         boss_mode = CHARGING;
         leap_right = faces_right;
         hurt_sound();
@@ -314,16 +374,8 @@ static void krampus(void) {
 
 /* ---- Santa throws presents while the robot reindeer does the running. --- */
 
-static u8 beam_coming(void) {
-    static u8 i;
-    for (i = 0; i < MAX_SHOTS; ++i)
-        if (shot_on[i] && (u16)(shot_x[i] + 44 - boss_x) < 96) return 1;
-    return 0;
-}
-
 static void santa(void) {
     /* The reindeer dodges, but not twice in a row. */
-    if (cool) --cool;
     if (boss_mode == LEAPING) {
         if (boss_fall()) boss_mode = WAITING;
     } else if (boss_mode == CHARGING) {
@@ -331,7 +383,7 @@ static void santa(void) {
             boss_mode = WAITING;
             wait = angry ? 50 : 70;
         }
-    } else if (boss_mode == SHAKING) {       /* pawing the ground */
+    } else if (boss_mode == WINDUP) {        /* pawing the ground */
         if (!--wait) {
             boss_mode = CHARGING;
             face_player();
@@ -352,11 +404,9 @@ static void santa(void) {
             ++thrown;
             if (thrown == 3) {
                 thrown = 0;
-                boss_mode = SHAKING;
-                wait = 34;
+                wind_up(38);
             }
-        } else if (!cool && beam_coming()) {
-            cool = angry ? 100 : 130;
+        } else if (dodging(angry ? 100 : 130)) {
             boss_mode = LEAPING;
             rise = -66;
             jump_sound();
@@ -364,8 +414,15 @@ static void santa(void) {
     }
     --santa_wait;
     if (!santa_wait) {
-        lob(santa_x);
-        santa_wait = angry ? 80 : 110;
+        ++special;
+        if (special == 3) {
+            special = 0;
+            lob(BIGBOMB, santa_x);           /* the big one, "!" and all */
+            santa_wait = 140;
+        } else {
+            lob(BOMB, santa_x);
+            santa_wait = angry ? 80 : 110;
+        }
     }
     /* Beams can't hurt him, but they do put him off his aim. */
     if (shot_hits(santa_x, boss_y, 32)) {
@@ -383,6 +440,19 @@ static void draw_santa(void) {
     else if (santa_wait < 16) ++spr_y;
     spr_tile = SPR_SANTA2;
     draw16();
+    if (special == 2 && santa_wait < 48 && (santa_wait & 4) && boss_state == FIGHTING && boss_kind == SANTA) {
+        spr_attr = PAL_RUDOLPH;
+        spr_y -= 18;
+        spr_x += 12;
+        spr_tile = SPR_BANGTOP;
+        draw8();
+        spr_y += 8;
+        ++spr_tile;
+        draw8();
+        spr_y += 10;
+        spr_x -= 12;
+        spr_attr = PAL_WHITE | FLIP_X;
+    }
     spr_x += 16;
     spr_tile = SPR_SANTA1;
     draw16();
@@ -403,7 +473,7 @@ static void draw_steel(void) {
     if (!faces_right) spr_attr |= FLIP_X;
     spr_x = boss_x - cam;
     spr_y = boss_y + 7;
-    if (boss_kind == SANTA && boss_mode <= SHAKING && wait < 34 && (wait & 4)) --spr_y;
+    if (boss_kind == SANTA && boss_mode == WINDUP && (wait & 4)) --spr_y;
     spr_tile = SPR_HEAD;
     draw16();
     spr_y = boss_y + 23;

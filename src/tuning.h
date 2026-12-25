@@ -25,6 +25,11 @@
 #define HURT_HOP      40
 #define STOMP_BOUNCE  52  /* hold jump to bounce higher */
 
+/* Hits marked with a "!" beforehand cost more, to keep up with the hearts. So
+   does any hit during an alert, from PATCH_AREA on. */
+#define HEAVY_HIT      1  /* this many hearts on top of the usual one */
+#define HEAVY_LATER    2  /* the same, from PATCH_AREA on */
+
 #define GLOW_SHOT     32  /* glow used by one nose beam */
 #define GLOW_MAX      96  /* three shots; refills one every 64 frames */
 #define BEAM_SPEED     4  /* whole pixels per frame */
@@ -41,6 +46,12 @@
 #define ALERT_TICK     5  /* the alert counts 99 to 0, one step per 5 frames */
 #define HUNT_ABOVE    60  /* above this guards chase; below, they only search */
 #define RELOAD_FRAMES 70
+#define BOX_SPEED     10  /* creeping along inside the gift box */
+#define FREEZE_FRAMES 14  /* time to stop when a guard notices the box move */
+#define SQUAD          4  /* reinforcements per alert, and one more from level 3 on */
+#define SQUAD_AT_ONCE  2  /* this many attack together */
+#define SQUAD_DELAY   70  /* frames between them */
+#define NOISY         18  /* wind-up mice hear hooves faster than this */
 #define CORK_SPEED     2
 
 #define BELT_SPEED    14  /* conveyor belts, in 1/16 pixel per frame */

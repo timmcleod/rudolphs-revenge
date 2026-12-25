@@ -22,6 +22,7 @@
 #define RESCUED    2
 
 /* main.c */
+extern u8 checkpoint;       /* column of the last gate passed, or 0 */
 extern u8 state, timer, deaths, area, frame, pad, pad_new, at_boss;
 
 /* level.c */
@@ -46,6 +47,7 @@ void update_player(void);
 void fall_dead(void);
 void draw_player(void);
 void hurt_player(u16 from_x);
+void hurt_hard(u16 from_x);  /* costs extra hearts */
 void bounce_player(void);
 
 /* health.c. Body armor covers the first hearts, which are the last to go. */
@@ -67,6 +69,12 @@ void update_armor(void);    /* the piece lying in the level */
 #define BOOM   4
 #define WAVE   5    /* runs along the floor */
 #define LASER  6
+#define SNOW   7
+#define BIGBOMB 8   /* this and the rest hit hard */
+#define BIGBOOM 9
+#define ROCK   10
+#define ORB    11   /* drifts after Rudolph */
+#define SLUG   12
 extern u8 shot_on[MAX_SHOTS];
 extern u16 shot_x[MAX_SHOTS];
 extern u8 bul_kind[MAX_BULLETS];
@@ -75,16 +83,36 @@ void fire_beam(void);
 void update_shots(void);
 u8 shot_hits(u16 x, u8 y, u8 height);   /* uses up a beam that hits */
 void add_bullet(u8 kind, u16 x, u8 y, int vx, int vy);
+void add_boom(u16 x, u8 y);
+u8 beam_coming(u16 x);                  /* one is about to arrive */
 void update_bullets(void);
 void clear_bullets(void);
 
 /* guards.c */
 extern u8 alert;            /* 99 when spotted, then counts down */
+extern u8 hidden;           /* in the box, and nobody saw him get in */
+extern u8 creeping;         /* moving inside it */
+extern u8 squad;            /* reinforcements still to come */
+void raise_alert(void);
 void enter_box(void);
 u8 takedown(void);          /* 1 if a guard was close enough, facing away */
 void reset_guards(void);
 void hear_shot(void);
 void update_guards(void);
+
+/* enemies.c, in a bank of its own: each theme's special enemy, and the gates. */
+#define FOE_GONE   0
+#define FOE_IDLE   1
+#define FOE_WAKING 2
+#define FOE_ACTIVE 3
+#define FOE_TIRED  4
+#define FOE_FALLING 5
+extern u8 foe_state[MAX_FOES], foe_y[MAX_FOES], foe_right[MAX_FOES];
+extern u8 foe_grab[MAX_FOES];   /* close enough behind it for a takedown */
+extern u16 foe_x[MAX_FOES];
+extern u16 gate_ahead;          /* the next gate Rudolph has to pass, or 0 */
+void reset_enemies(void);
+void update_enemies(void);
 
 /* bosses.c: what all bosses share. Their moves are in boss.c (levels 1 and 2)
    and boss2.c (the rest), in different banks. */
@@ -113,17 +141,22 @@ void update_guards(void);
 #define POPPED     5
 #define CHARGING   6
 #define STUNNED    7
+#define WINDUP     8    /* a "!": something that hurts is coming */
 
 extern u8 boss_state, boss_hp, boss_kind, boss_mode, boss_y;
 extern u16 boss_x;
 extern int fine_y, floor_y, rise;    /* 1/16 pixels */
 extern u8 wait, safe, faces_right, leap_right, low_next, thrown, half_hp, second_wave;
+extern u8 cool, turns;
 void reset_boss(void);
 void start_boss(void);
 void update_boss(void);
 void face_player(void);
 u8 boss_step(u8 right, u8 pixels);   /* 0 when stopped by the arena's edge */
 u8 boss_fall(void);                  /* 1 on landing */
+void wind_up(u8 frames);
+u8 dodging(u8 rest);                 /* 1 to dodge a beam, then not for a while */
+void lob(u8 kind, u16 from);         /* lands near Rudolph 40 frames later */
 
 /* boss.c and boss2.c */
 void move_boss(void);

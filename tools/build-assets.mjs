@@ -3,26 +3,36 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { cArray, fail, lines as allLines, songNumber, tile } from './art.mjs';
 
-const ROWS = 15, MAX_GUARDS = 8, MAX_LIGHTS = 3, MAX_JETS = 3, NO_SCENE = 255;
+const ROWS = 15, MAX_GUARDS = 8, MAX_LIGHTS = 3, MAX_JETS = 3, MAX_FOES = 4, MAX_GATES = 2, NO_SCENE = 255;
 const BOSSES = ['silverbell', 'bauble', 'punchline', 'walnut', 'soot', 'whisper', 'tinsel', 'krampus', 'santa'];
 const THEMES = ['outdoors', 'factory', 'tunnel', 'hq', 'assembly', 'rooftop']; // palettes are in src/level.c
 const LEVEL_BANKS = [0, 3, 4, 5]; // see nes.cfg
 const lines = (path) => allLines(path).filter((l) => !l.startsWith(';'));
 
 // --- Graphics ---
+// Sprites that only one level needs share the last 64 tiles, one page per level.
+const PAGES = 5, PAGE_AT = 192, PAGE_BANK = 251;
 const art = [];
+let page = 0;
 for (const line of lines('assets/tiles.txt')) {
   if (!line) continue;
   if (/^[.123]+$/.test(line)) art.at(-1).pixels.push(line);
+  else if (line.startsWith('page ')) page = +line.slice(5);
   else {
     const [kind, name, a, b] = line.split(' ');
-    art.push({ kind, name, a, b, pixels: [] });
+    art.push({ kind, name, a, b, page, pixels: [] });
   }
 }
 const chr = new Uint8Array(8192);
+const pages = new Uint8Array(PAGES * 1024), pageNext = Array(PAGES + 1).fill(0);
 const next = { bg: 0, sprite: 256 };
-const add = (bank, data) => {
-  if (next[bank] >= (bank === 'bg' ? 256 : 512)) fail(`too many ${bank} tiles`);
+const add = (bank, data, page) => {
+  if (page) {
+    if (page > PAGES || pageNext[page] >= 64) fail(`too many tiles on sprite page ${page}`);
+    pages.set(data, (page - 1) * 1024 + pageNext[page] * 16);
+    return PAGE_AT + pageNext[page]++;
+  }
+  if (next[bank] >= (bank === 'bg' ? 256 : 256 + PAGE_AT)) fail(`too many ${bank} tiles`);
   chr.set(data, next[bank] * 16);
   return next[bank]++ & 255;
 };
@@ -33,7 +43,7 @@ for (const a of art) {
   if (!a.pixels.length) a.pixels = Array(h).fill('.'.repeat(w));
   if (a.pixels.length !== h || a.pixels.some((p) => p.length !== w)) fail(`${a.kind} ${a.name}: expected ${w}x${h} pixels`);
   const ids = [];
-  for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) ids.push(add(a.kind === 'bg' ? 'bg' : 'sprite', tile(a.pixels, x, y)));
+  for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) ids.push(add(a.kind === 'bg' ? 'bg' : 'sprite', tile(a.pixels, x, y), a.page));
   if (a.kind === 'bg') {
     metaIndex[a.name] = metaPalette.length;
     metaTiles.push(...ids);
@@ -47,7 +57,7 @@ if (metaIndex.cagebottom !== metaPalette.length - 1 || metaIndex.cagetop !== met
 // --- Levels ---
 const legend = {
   '.': 'sky', '#': 'snow', '=': 'deck', K: 'crate', H: 'hazard', W: 'window', '*': 'star', T: 'tree', f: 'fence',
-  l: 'lamp', d: 'dish', X: 'brace', '~': 'water', C: 'cagetop', c: 'cagebottom', S: 'sky', E: 'sky', L: 'sky', B: 'sky', A: 'sky',
+  l: 'lamp', d: 'dish', X: 'brace', '~': 'water', C: 'cagetop', c: 'cagebottom', S: 'sky', E: 'sky', L: 'sky', B: 'sky', A: 'sky', N: 'sky', I: 'sky',
   '>': 'beltright', '<': 'beltleft', P: 'pipe', G: 'gear', R: 'rocket', J: 'valve',
   o: 'rock', Y: 'timber', i: 'lantern', s: 'server', m: 'screen', r: 'rack',
 };
@@ -72,13 +82,13 @@ function readArea(file) {
   const cols = grid[0].length;
   if (cols % 2 || cols < 48 || cols > 230) bad(`${cols} columns wide; need an even 48-230`);
   const solid = (c, r) => metaSolid[metaIndex[legend[grid[r]?.[c]] ?? bad(`unknown character "${grid[r]?.[c]}"`)]];
-  const found = { S: [], E: [], L: [], J: [], B: [], C: [], A: [] }, data = [];
+  const found = { S: [], E: [], L: [], J: [], B: [], C: [], A: [], N: [], I: [] }, data = [];
   for (let c = 0; c < cols; c++) {
     for (let r = 0; r < ROWS; r++) {
       const ch = grid[r][c];
       let name = legend[ch] ?? bad(`unknown character "${ch}"`);
       found[ch]?.push([c, r]);
-      if ('ELJBA'.includes(ch) && !solid(c, r + 1)) bad(`"${ch}" at column ${c + 1} has no floor under it`);
+      if ('ELJBAI'.includes(ch) && !solid(c, r + 1)) bad(`"${ch}" at column ${c + 1} has no floor under it`);
       if (ch === '#' && r && grid[r - 1][c] === '#') name = 'dirt';
       data.push(metaIndex[name]);
     }
@@ -92,12 +102,16 @@ function readArea(file) {
   if (bc < cols - 15 || bc > cols - 4) bad('the boss (B) must be inside the last 16 columns, away from the cage');
   for (let c = cols - 16; c < cols - 1; c++) if (solid(c, br) || solid(c, br - 1) || !solid(c, br + 1)) bad('the last 16 columns need a flat, open floor');
   for (const [c] of [...found.E, ...found.L, ...found.J, ...found.A]) if (c >= cols - 17) bad('no guards, searchlights, jets, or armor in the boss arena');
+  if (found.N.length > MAX_FOES || found.I.length > MAX_GATES) bad(`at most ${MAX_FOES} special enemies (N) and ${MAX_GATES} gates (I)`);
+  for (const [c] of [...found.N, ...found.I]) if (c >= cols - 17) bad('no special enemies or gates in the boss arena');
+  // Rudolph comes back to life just past a gate.
+  for (const [c, r] of found.I) for (let i = -2; i <= 2; i++) if (solid(c + i, r) || solid(c + i, r - 1) || !solid(c + i, r + 1)) bad(`the gate at column ${c + 1} needs flat, open floor two tiles each way`);
   const boss = BOSSES.indexOf(scenes.boss?.[0]);
   if (boss < 0 || !scenes.boss[2] || !scenes.outro?.[0]) bad(`needs "@boss NAME scene defeat_scene" (${BOSSES.join(' or ')}) and "@outro scene"`);
   const theme = THEMES.indexOf(scenes.theme?.[0] ?? 'outdoors');
   scenes.song = songNumber(scenes.music?.[0] ?? 'none', `levels/${file}`);
   if (theme < 0) bad(`@theme must be ${THEMES.join(' or ')}`);
-  return { theme, jets: found.J, armor: found.A, cols, start: found.S[0], guards: found.E, lights: found.L, boss, bossAt: [bc, br], scenes, data };
+  return { foes: found.N, gates: found.I, theme, jets: found.J, armor: found.A, cols, start: found.S[0], guards: found.E, lights: found.L, boss, bossAt: [bc, br], scenes, data };
 }
 const files = readdirSync('levels').filter((f) => f.endsWith('.txt')).sort();
 const areas = files.map(readArea);
@@ -124,6 +138,11 @@ const arrays = {
   jet_cols: areas.flatMap((a) => padded(a.jets, MAX_JETS, 0)),
   jet_rows: areas.flatMap((a) => padded(a.jets, MAX_JETS, 1)),
   area_jets: areas.map((a) => a.jets.length),
+  foe_cols: areas.flatMap((a) => padded(a.foes, MAX_FOES, 0)),
+  foe_rows: areas.flatMap((a) => padded(a.foes, MAX_FOES, 1)),
+  gate_cols: areas.flatMap((a) => padded(a.gates, MAX_GATES, 0)),
+  gate_rows: areas.flatMap((a) => padded(a.gates, MAX_GATES, 1)),
+  area_foes: areas.map((a) => a.foes.length),
   armor_cols: areas.map((a) => a.armor[0]?.[0] ?? 0),   // 0 for none
   armor_rows: areas.map((a) => a.armor[0]?.[1] ?? 0),
   area_theme: areas.map((a) => a.theme),
@@ -132,6 +151,7 @@ const arrays = {
 const note = '/* Generated by tools/build-assets.mjs. Do not edit. */\n';
 mkdirSync('build', { recursive: true });
 writeFileSync('build/tiles.chr', chr);
+writeFileSync('build/pages.chr', pages);
 writeFileSync('build/assets.h', `${note}#ifndef ASSETS_H
 #define ASSETS_H
 ${defines.join('\n')}
@@ -143,6 +163,9 @@ ${THEMES.map((t, i) => `#define THEME_${t.toUpperCase()} ${i}`).join('\n')}
 #define MAX_GUARDS ${MAX_GUARDS}
 #define MAX_LIGHTS ${MAX_LIGHTS}
 #define MAX_JETS ${MAX_JETS}
+#define MAX_FOES ${MAX_FOES}
+#define MAX_GATES ${MAX_GATES}
+#define SPRITE_PAGE_BANK ${PAGE_BANK}
 extern const unsigned char * const area_levels[${areas.length}];
 ${Object.entries(arrays).map(([n, d]) => `extern const unsigned char ${n}[${d.length}];`).join('\n')}
 #endif
@@ -157,4 +180,4 @@ ${[['intro', 0], ['boss', 1], ['boss', 2, 'defeat'], ['outro', 0]].map(([k, n, a
 static const unsigned char area_song[] = { ${areas.map((a) => a.scenes.song).join(', ')} };
 static const unsigned char boss_song[] = { ${[...BOSSES, 'robot'].map((b) => songNumber(b, 'bosses')).join(', ')} };
 `);
-console.log(`Areas: ${areas.map((a) => `${a.cols} columns, ${a.guards.length} guards`).join('; ')}. Tiles: ${next.bg}/256 background, ${next.sprite - 256}/256 sprite.`);
+console.log(`Areas: ${areas.map((a) => `${a.cols} columns, ${a.guards.length} guards`).join('; ')}. Tiles: ${next.bg}/256 background, ${next.sprite - 256}/${PAGE_AT} sprite, and ${pageNext.slice(1).join(', ')} of 64 on the pages.`);

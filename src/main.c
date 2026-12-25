@@ -6,6 +6,7 @@
 
 /* Not static, so the test can find them in the label file. */
 u8 state, timer, deaths, area, frame, pad, pad_new;
+u8 checkpoint;
 u8 at_boss;              /* reached the boss: restart from there */
 static u8 mourned;       /* the boss's last words have been said */
 
@@ -70,6 +71,9 @@ static void start_area(void) {
     load_area();
     reset_player();
     reset_guards();
+    set_program_bank(BANK_ENEMIES);
+    reset_enemies();
+    set_program_bank(BANK_GAME);
     reset_shots();
     reset_boss();
     if (at_boss) start_boss();
@@ -154,7 +158,7 @@ static void draw_gun(void) {
 static void play_area(void) {
     static u8 last;
 
-    at_boss = 0;
+    at_boss = checkpoint = 0;
     start_area();
     for (;;) {
         last = pad;
@@ -170,7 +174,7 @@ static void play_area(void) {
                 state = DEAD;
                 timer = 30;
                 ++deaths;
-            } else if (boss_state == BEATEN && tile_at(px + 8, py + 8) >= META_GOAL) {
+            } else if (boss_state == BEATEN && mourned && tile_at(px + 8, py + 8) >= META_GOAL) {
                 state = RESCUED;
                 timer = 60;
                 vel_x = 0;
@@ -204,6 +208,11 @@ static void play_area(void) {
         update_shots();
         update_bullets();
         update_boss();
+        if (!at_boss) {
+            set_program_bank(BANK_ENEMIES);
+            update_enemies();
+            set_program_bank(BANK_GAME);
+        }
         update_guards();
         end_sprites();
         wait_frame();

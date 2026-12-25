@@ -85,9 +85,12 @@ void load_palette(const u8 *colors, u8 count);
 /* Graphics banks are 1 KB each. Backgrounds have two 2 KB windows. */
 void set_background_bank(u8 window, u8 bank);
 void set_sprite_banks(u8 first);
+void set_sprite_page(u8 bank);      /* just the last 64 sprite tiles */
 /* Swaps the 8 KB at $A000. */
 #define BANK_GAME   2
 #define BANK_BOSSES 9
+#define BANK_BOSSES1 10
+#define BANK_ENEMIES 11
 void set_program_bank(u8 bank);
 /* Swaps the 8 KB at $8000, which holds level maps. */
 void set_level_bank(u8 bank);

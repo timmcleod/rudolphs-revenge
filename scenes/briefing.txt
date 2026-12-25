@@ -31,9 +31,9 @@ RUDOLPH: And the team?
 KRINGLE: Taken. All eight. Dasher is caged past the perimeter. Dancer is out on the rig.
 RUDOLPH: Who's guarding them?
 KRINGLE: The Naughty List. The council's own black-ops unit. Every one of them a specialist.
-KRINGLE: This is a sneaking mission. If a guard sees you, the whole base wakes up. They move faster, and they shoot.
+KRINGLE: This is a sneaking mission. If a guard sees you, or hears that nose, the laser gates shut and a squad comes running.
 RUDOLPH: And if they do see me?
-KRINGLE: Break their line of sight. You packed the gift box, didn't you? Press Down. Nobody looks twice at a gift box up here.
+KRINGLE: Hide until it blows over, or beat the whole squad. You packed the gift box, didn't you? Hold Down. You can even creep along in it. Just freeze when they look.
 RUDOLPH: ...You're serious.
 KRINGLE: Stay out of the searchlights. And put out that candy cane. Those things will kill you.
 RUDOLPH: Something has to.

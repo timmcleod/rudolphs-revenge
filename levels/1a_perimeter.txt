@@ -8,6 +8,9 @@
 ;   * star   T tree    f fence   l lamp   d dish   X girder   ~ water
 ;   S start  E guard   L searchlight, sweeping 3 tiles each way
 ;   B boss   C and c   cage top and bottom
+;   N the level's special enemy: a snowman here, and by theme a wind-up mouse
+;     (factory), bat (tunnel), drone (hq), or steel reindeer (assembly)
+;   I laser gate, shut during an alert; also where Rudolph comes back
 ;   A body armor: one per level, in either area, somewhere hard to reach
 ; The last 16 columns are the boss arena, and need a flat floor.
 ; Rudolph can jump 4 tiles up. Leave 3 or more tiles of ground after a drop.
@@ -47,7 +50,7 @@ ffl..KK...E..fff
 ................
 ................
 ................
-.T.....L.....T..
+.T..N..L.....T..
 ############..##
 ############~~##
 
@@ -58,7 +61,7 @@ ffl..KK...E..fff
 ......=====.....
 ................
 ................
-..T..f..fE.f..l.
+..T..f..fE.f..I.
 ################
 ################
 
@@ -80,7 +83,7 @@ T..............f
 .....KKKK.......
 ..KKKKKKK.......
 ..KKKKKKK.......
-f.KKKKKKK....E.l
+fNKKKKKKK....E.l
 ################
 ################
 
@@ -91,7 +94,7 @@ f.KKKKKKK....E.l
 ................
 ................
 ................
-T..f...L....fE..
+T..fL.......fEI.
 ################
 ################
 

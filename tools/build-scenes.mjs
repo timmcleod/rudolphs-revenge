@@ -8,6 +8,7 @@ const END = 0, BLACK = 1, RADIO = 2, SPEAKER = 3, FACE = 4, SHOT = 5, MUSIC = 6,
 const KB = 1024;
 const chr = new Uint8Array(256 * KB);
 chr.set(readFileSync('build/tiles.chr'), 0);   // banks 0-7: the game
+chr.set(readFileSync('build/pages.chr'), 251 * KB); // banks 251-255: a page of sprites per level
 const FONT_BANK = 8;
 let nextBank = 10;
 

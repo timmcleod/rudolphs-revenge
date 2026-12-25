@@ -22,6 +22,13 @@ void reset_shots(void) {
     clear_bullets();
 }
 
+u8 beam_coming(u16 x) {
+    static u8 i;
+    for (i = 0; i < MAX_SHOTS; ++i)
+        if (shot_on[i] && (u16)(shot_x[i] + 44 - x) < 96) return 1;
+    return 0;
+}
+
 void fire_beam(void) {
     static u8 i;
 
@@ -88,6 +95,20 @@ void add_bullet(u8 kind, u16 x, u8 y, int vx, int vy) {
         bul_y[i] = (int)y << 4;
         bul_vx[i] = vx;
         bul_vy[i] = vy;
+        bul_timer[i] = 170;              /* only orbs run out */
+        return;
+    }
+}
+
+void add_boom(u16 x, u8 y) {
+    static u8 i;
+    for (i = 0; i < MAX_BULLETS; ++i) {
+        if (bul_kind[i]) continue;
+        bul_kind[i] = BOOM;
+        bul_x[i] = x;
+        bul_y[i] = (int)y << 4;
+        bul_timer[i] = 24;
+        boom_sound();
         return;
     }
 }
@@ -116,11 +137,31 @@ void update_bullets(void) {
             draw16();
             continue;
         }
+        if (kind == BIGBOOM) {
+            y = (u8)(bul_y[i] >> 4);
+            if (!--bul_timer[i]) {
+                bul_kind[i] = 0;
+                continue;
+            }
+            if ((u16)(px + 34 - x) < 64 && (u16)(py + 34 - y) < 56) hurt_hard(x);
+            spr_y = y - 12;
+            spr_tile = SPR_BOOM;
+            spr_attr = (bul_timer[i] & 4) ? PAL_WHITE : PAL_RUDOLPH;
+            spr_x = x - cam - 4;
+            draw16();
+            spr_y += 14;
+            spr_x -= 16;
+            draw16();
+            spr_x += 32;
+            draw16();
+            continue;
+        }
 
         x += bul_vx[i];
         bul_x[i] = x;
         fine = bul_y[i];
-        if (kind == BOMB) bul_vy[i] += 3;
+        if (kind == BOMB || kind == SNOW || kind == BIGBOMB) bul_vy[i] += 3;
+        else if (kind == ROCK) ++bul_vy[i];
         fine += bul_vy[i];
         bul_y[i] = fine;
         if (fine < 0) continue;          /* above the screen, on its way down */
@@ -136,14 +177,32 @@ void update_bullets(void) {
                 bul_timer[i] = 24;
                 bul_y[i] -= 64;
                 boom_sound();
+            } else if (kind == BIGBOMB) {
+                bul_kind[i] = BIGBOOM;
+                bul_timer[i] = 28;
+                bul_y[i] -= 64;
+                boom_sound();
             } else {
+                if (kind == ROCK) hit_sound();
                 bul_kind[i] = 0;
             }
             continue;
         }
         if ((u16)(x + 3 - px) < 15 && (u16)(fine + 5 - py) < 17) {
-            hurt_player(x);
-            if (kind != BOMB) {
+            if (kind > BIGBOOM) hurt_hard(x);
+            else if (kind != BIGBOMB) hurt_player(x);
+            if (kind != BOMB && kind != BIGBOMB) {
+                bul_kind[i] = 0;
+                continue;
+            }
+        }
+        if (kind == ORB) {
+            /* Rises and turns after him, but only so fast. */
+            if (!(frame & 7)) {
+                if (px > x) { if (bul_vx[i] < 2) ++bul_vx[i]; }
+                else if (bul_vx[i] > -2) --bul_vx[i];
+            }
+            if (!--bul_timer[i]) {
                 bul_kind[i] = 0;
                 continue;
             }
@@ -151,12 +210,22 @@ void update_bullets(void) {
         spr_x = x - cam;
         spr_y = y;
         spr_attr = PAL_WHITE;
+        if (kind == BIGBOMB || kind == ROCK || kind == ORB) {
+            spr_x -= 4;
+            spr_y -= 6;
+            spr_tile = kind == BIGBOMB ? SPR_BIGBOMB : kind == ROCK ? SPR_ROCK : SPR_ORB;
+            if (kind != ROCK && (frame & 4)) spr_attr = PAL_RUDOLPH;
+            draw16();
+            continue;
+        }
         if (kind == CORK) spr_tile = SPR_CORK;
         else if (kind == BOMB) spr_tile = boss_kind == SANTA ? SPR_PRESENT : SPR_BOMB;
         else if (kind == WAVE) {
             spr_tile = SPR_LAMP;
             if (frame & 2) spr_attr = PAL_RUDOLPH;
-        } else if (kind == LASER) {
+        } else if (kind == SNOW) {
+            spr_tile = SPR_SNOWBALL;
+        } else if (kind == LASER || kind == SLUG) {
             spr_tile = SPR_BEAM;
             spr_attr = PAL_RUDOLPH;
         }
