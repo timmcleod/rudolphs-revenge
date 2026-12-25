@@ -26,6 +26,7 @@ go on any static web host.
 | Silent takedown, close behind a guard | X, C, or J | B |
 | Hide in the gift box | Hold Down or S | Hold Down |
 | Creep along inside it | Down with Left or Right | Down with Left or Right |
+| 30 hits (at the title) | Up, Up, Down, Down, Left, Right, Left, Right, X, Z | The usual code: …B, A |
 | Next page in a cutscene (hold to type faster) | Up, W, Space, or Z | A |
 | Start, or skip a cutscene | Enter | Start |
 | Pick a level on the title screen | Left and Right | Left and Right |

@@ -16,6 +16,10 @@ void new_game(void) {
    level the title screen started from. */
 void fill_health(void) {
     max_health = (START_HEARTS + area) * HEART;
+    if (tough) {
+        max_health = TOUGH_HEARTS * HEART;
+        armor = TOUGH_HEARTS;
+    }
     health = max_health;
     blink = 0;
 }
@@ -23,8 +27,8 @@ void fill_health(void) {
 void add_heart(void) {
     blink_heart = max_health / HEART;
     blink = 120;
-    max_health += HEART;
-    health += HEART;
+    if (!tough) max_health += HEART;
+    heal();
     prize_sound();
 }
 
@@ -39,14 +43,11 @@ void lose_health(void) {
     if (health >= armor * HEART) --health;
 }
 
-u8 draw_hearts(void) {
-    static u8 i, need;
-
-    if (blink) --blink;
+/* Draws from heart i to the one that holds this much health. */
+static u8 i, need;
+static void draw_up_to(u8 most) {
     spr_x = 16;
-    spr_y = 15;
-    need = 0;
-    for (i = 0; need < max_health; ++i) {
+    for (; need < most; ++i) {
         if (spr_x == 16 + HEARTS_PER_ROW * 10) {
             spr_x = 16;
             spr_y += 11;
@@ -64,7 +65,28 @@ u8 draw_hearts(void) {
         if (!(blink & 8) || i != blink_heart) draw8();
         spr_x += 10;
     }
+}
+
+u8 draw_hearts(void) {
+    if (blink) --blink;
+    spr_y = 15;
+    i = need = 0;
+    if (tough) {
+        draw_up_to(2 * HEARTS_PER_ROW * HEART);
+        return 15 + 3 * 11;
+    }
+    draw_up_to(max_health);
     return spr_y + 11;
+}
+
+/* The third row of armor goes last: when the screen runs out of sprites, a
+   heart may blink out, but never an enemy. */
+void draw_last_hearts(void) {
+    if (!tough) return;
+    spr_y = 15 + 2 * 11;
+    i = 2 * HEARTS_PER_ROW;
+    need = 2 * HEARTS_PER_ROW * HEART;
+    draw_up_to(max_health);
 }
 
 void update_armor(void) {
@@ -74,7 +96,7 @@ void update_armor(void) {
     x = armor_cols[area];
     if (!x) return;
     bit = 1 << (area >> 1);
-    if (armor_found & bit) return;
+    if (tough || (armor_found & bit)) return;
     x <<= 4;
     y = armor_rows[area] << 4;
     if (state == PLAYING && (u16)(px + 12 - x) < 24 && (u16)(py + 14 - y) < 28) {

@@ -204,6 +204,7 @@ void hurt_player(u16 from_x) {
     lose_health();
     n = extra;
     if (alert && area >= PATCH_AREA) ++n;
+    if (tough) n = 0;
     for (; n && health; --n) lose_health();
     vel_y = -HURT_HOP;
     grounded = coyote = boxed = 0;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { availableParallelism } from 'node:os';
-import { Game, labels, define, define8, directive, sceneFor, levelFiles, shots, SONGS, ARROW, AREAS, MAX_LIGHTS, A, B, LEFT, RIGHT, START, DOWN } from './game.mjs';
+import { Game, labels, define, define8, directive, sceneFor, levelFiles, shots, SONGS, ARROW, AREAS, MAX_LIGHTS, A, B, LEFT, RIGHT, START, DOWN, UP } from './game.mjs';
 
 // Reads a whole cutscene off the screen and compares it with its script.
 function watchScene(g, name) {
@@ -59,6 +59,45 @@ const tests = {
     press(START); g.run(60);
     assert.equal(g.byte('in_title'), 0);
     assert.equal(g.byte('area'), (AREAS >> 1) * 2 - 2);
+  },
+  'the famous code gives 30 hits, from a gamepad or the web page'() {
+    // The page's Up key also presses A.
+    for (const up of [[UP], [UP, A]]) for (const level of [0, 2]) {
+      const g = new Game({ title: true });
+      const press = (...b) => { g.hold(...b); g.run(3); g.hold(); g.run(3); };
+      for (let i = 0; i < level; i++) press(RIGHT);
+      press(B); press(...up);                  // a false start, and one Up too many
+      press(...up); press(...up); press(DOWN); press(DOWN);
+      press(LEFT); press(RIGHT); press(LEFT); press(RIGHT); press(B);
+      assert.equal(g.byte('tough'), 0);
+      press(A); g.run(20);
+      assert.equal(g.byte('tough'), 1);
+      assert.equal(g.byte('in_title'), 1, 'its A does not start the game');
+      assert.match(g.row(19), new RegExp(`LEVEL ${level + 1} `), 'the level is as it was');
+      assert.match(g.row(21), /ARMORED/);
+      if (!level) g.shot('code');
+      press(START); g.run(60);
+      assert.equal(g.byte('area'), level * 2);
+      g.skipScene(); g.run(30);
+      if (!level) g.shot('armored');
+      // Even heavy hits in an alert cost one.
+      let hits = 0;
+      for (; hits < 40 && !g.byte('state'); hits++) {
+        const was = g.byte('health');
+        g.poke('hurt', 0); g.poke('alert', 50); g.poke('extra', 2);
+        for (let f = 0; f < 60 && g.byte('health') === was; f++) {
+          const x = g.word('px') + 4;
+          g.poke('bul_kind', 1, 0); g.poke('bul_x', x & 255, 0); g.poke('bul_x', x >> 8, 1); { const y = (g.word('py') + 6) * 16; g.poke('bul_y', y & 255, 0); g.poke('bul_y', y >> 8, 1); }
+          g.run(1);
+        }
+        assert.equal(g.byte('health'), was - 1);
+      }
+      assert.equal(hits, 30);
+    }
+    const g = new Game({ title: true });
+    for (const b of [UP, UP, DOWN, DOWN, LEFT, RIGHT, LEFT, B, A]) { g.hold(b); g.run(3); g.hold(); g.run(3); }
+    assert.equal(g.byte('tough'), 0, 'a wrong code does nothing');
+    assert.equal(g.byte('in_title'), 0);
   },
   'every song makes sound, and no two sound alike'() {
     const heard = new Map();

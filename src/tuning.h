@@ -20,6 +20,7 @@
    that body armor covers. Beating a boss adds a heart. */
 #define HEART          2
 #define START_HEARTS   3
+#define TOUGH_HEARTS  15  /* all armored: 30 hits, for the title screen's code */
 #define HURT_FRAMES   90  /* flashing and safe after a hit */
 #define HURT_SPEED    30  /* knocked back this fast */
 #define HURT_HOP      40

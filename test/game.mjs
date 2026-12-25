@@ -18,7 +18,7 @@ export const SONGS = ['none', ...readdirSync('songs').filter((f) => f.endsWith('
 const BULLET_TILES = ['CORK', 'KNIFE', 'BOMB'].map((n) => define(`SPR_${n}`));
 export const ARROW = 0x2000 + 25 * 32 + 28;
 export const define8 = (n) => +readFileSync('src/tuning.h', 'utf8').match(new RegExp(`#define ${n}\\s+(\\d+)`))[1];
-export const { BUTTON_A: A, BUTTON_B: B, BUTTON_LEFT: LEFT, BUTTON_RIGHT: RIGHT, BUTTON_START: START, BUTTON_DOWN: DOWN } = jsnes.Controller;
+export const { BUTTON_A: A, BUTTON_B: B, BUTTON_LEFT: LEFT, BUTTON_RIGHT: RIGHT, BUTTON_START: START, BUTTON_DOWN: DOWN, BUTTON_UP: UP } = jsnes.Controller;
 
 // C names get an underscore; names inside the assembly files don't.
 const address = (n) => labels[`_${n}`] ?? labels[n] ?? assert.fail(`no label ${n}`);

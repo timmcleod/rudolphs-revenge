@@ -15,7 +15,8 @@
 
 #define NOBODY      2
 
-u8 in_scene, in_title;
+u8 in_scene, in_title, tough;
+void prize_sound(void);  /* sound.c */
 
 static const u8 *script;
 static u8 pad, pad_new, skip;
@@ -339,11 +340,19 @@ void play_scene(u8 id) {
     in_scene = 0;
 }
 
+/* You know the one. Start comes after it, as usual. */
+#define CODE_LENGTH 10
+static const u8 code[CODE_LENGTH] = {
+    PAD_UP, PAD_UP, PAD_DOWN, PAD_DOWN,
+    PAD_LEFT, PAD_RIGHT, PAD_LEFT, PAD_RIGHT, PAD_B, PAD_A
+};
+static const u8 code_word[7] = { 'A', 'R', 'M', 'O', 'R', 'E', 'D' };
+
 u8 title_screen(u8 levels) {
-    static u8 count, choice, i;
+    static u8 count, choice, i, step, before;
 
     count = levels;
-    choice = 0;
+    choice = step = tough = 0;
     in_title = 1;
     play_music(SONG_TITLE);
     skip = 0;
@@ -361,6 +370,26 @@ u8 title_screen(u8 levels) {
     pad = 0xFF;
     do {
         next_frame();
+        /* The web page's Up key also presses A, to jump. */
+        if (pad_new & PAD_UP) pad_new = PAD_UP;
+        if (pad_new && !tough) {
+            if (pad_new == code[step]) {
+                if (step == 4) before = choice;
+                ++step;
+            } else if (pad_new != PAD_UP) {
+                step = 0;
+            } else if (step != 2) {
+                step = 1;
+            }
+            if (step == CODE_LENGTH) {
+                tough = 1;
+                prize_sound();
+                choice = before;         /* Left and Right moved it */
+                put(19, 19, '1' - 32 + choice, 1);
+                for (i = 0; i < 7; ++i) put(12 + i, 21, code_word[i] - 32, 1);
+                pad_new = 0;             /* this A does not start the game */
+            }
+        }
         i = choice;
         if ((pad_new & PAD_RIGHT) && choice + 1 < count) ++choice;
         if ((pad_new & PAD_LEFT) && choice) --choice;

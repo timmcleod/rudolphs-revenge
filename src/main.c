@@ -214,6 +214,7 @@ static void play_area(void) {
             set_program_bank(BANK_GAME);
         }
         update_guards();
+        draw_last_hearts();
         end_sprites();
         wait_frame();
     }
@@ -224,6 +225,7 @@ void main(void) {
     PPU_CTRL = CTRL_BASE;   /* wait_frame needs the vblank interrupt */
 
     for (;;) {
+        if (tough) new_game();           /* hand back the armor */
         area = title_screen(AREA_COUNT / 2) << 1;
         if (!area) new_game();
         for (; area < AREA_COUNT; ++area) {

@@ -52,12 +52,14 @@ void bounce_player(void);
 
 /* health.c. Body armor covers the first hearts, which are the last to go. */
 extern u8 max_health, armor;
+extern u8 tough;            /* scene.c: the title screen's code was entered */
 void new_game(void);
 void fill_health(void);     /* at the start of an area */
 void add_heart(void);       /* for beating a boss */
 void heal(void);
 void lose_health(void);
 u8 draw_hearts(void);       /* returns the y of the next line */
+void draw_last_hearts(void);
 void update_armor(void);    /* the piece lying in the level */
 
 /* shots.c */
