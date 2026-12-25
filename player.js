@@ -18,11 +18,13 @@ function resize() {
 }
 
 const NES = { A: 0, B: 1, SELECT: 2, START: 3, UP: 4, DOWN: 5, LEFT: 6, RIGHT: 7 };
+// Up jumps, and is also the real Up for the title screen.
+const UP = [NES.UP, NES.A];
 const KEYS = {
   32: NES.A, 90: NES.A,
   88: NES.B, 67: NES.B, 74: NES.B,
   37: NES.LEFT, 65: NES.LEFT, 39: NES.RIGHT, 68: NES.RIGHT,
-  38: NES.A, 87: NES.A, 40: NES.DOWN, 83: NES.DOWN,
+  38: UP, 87: UP, 40: NES.DOWN, 83: NES.DOWN,
   13: NES.START,
 };
 
@@ -97,8 +99,10 @@ function onKey(event) {
     if (event.type === 'keydown' && !event.repeat) speakers.toggleMute();
   } else if (button !== undefined && (event.type === 'keyup' || !(event.metaKey || event.ctrlKey))) {
     event.preventDefault();
-    if (event.type === 'keydown') nes.buttonDown(1, button);
-    else nes.buttonUp(1, button);
+    for (const b of [button].flat()) {
+      if (event.type === 'keydown') nes.buttonDown(1, b);
+      else nes.buttonUp(1, b);
+    }
   }
 }
 
